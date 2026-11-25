@@ -312,6 +312,7 @@ template uses:
     [ ] Debian 13 (Trixie) (login: debian)
     [ ] Fedora 43 (login: fedora)
     [ ] Fedora 44 (login: fedora)
+    [ ] Fedora 45 (login: fedora)
     [ ] Rocky Linux 8 (login: rocky)
     [ ] Rocky Linux 9 (login: rocky)
     [ ] Rocky Linux 10 (login: rocky)
@@ -340,7 +341,7 @@ templates you already have.
 
 Every distribution in the catalogue is buildable: AlmaLinux 8, 9 and 10,
 Alpine Linux 3.24, CentOS Stream 9 and 10, Debian 12 (Bookworm) and 13
-(Trixie), Fedora 43 and 44, Rocky Linux 8, 9 and 10, and the three Ubuntu LTS
+(Trixie), Fedora 43, 44 and 45, Rocky Linux 8, 9 and 10, and the three Ubuntu LTS
 releases — 22.04 (Jammy), 24.04 (Noble) and 26.04 (Resolute). The full walkthrough — what each
 template contains, how the boot firmware is chosen, requirements, and what to do
 when a build fails — is in [docs/templates.md](docs/templates.md).

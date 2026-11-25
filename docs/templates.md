@@ -76,6 +76,7 @@ limits.
 | Debian 13 (Trixie) | `debian-13-generic-amd64.raw` from `cloud.debian.org` | `debian` |
 | Fedora 43 | `Fedora-Cloud-Base-Generic-43-1.6.x86_64.qcow2` from `dl.fedoraproject.org` | `fedora` |
 | Fedora 44 | `Fedora-Cloud-Base-Generic-44-1.7.x86_64.qcow2` from `dl.fedoraproject.org` | `fedora` |
+| Fedora 45 | `Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2` from `dl.fedoraproject.org` | `fedora` |
 | Rocky Linux 8 | `Rocky-8-GenericCloud-Base.latest.x86_64.qcow2` from `dl.rockylinux.org` | `rocky` |
 | Rocky Linux 9 | `Rocky-9-GenericCloud-Base.latest.x86_64.qcow2` from `dl.rockylinux.org` | `rocky` |
 | Rocky Linux 10 | `Rocky-10-GenericCloud-Base.latest.x86_64.qcow2` from `dl.rockylinux.org` | `rocky` |
@@ -141,12 +142,16 @@ expand to the same 10 GiB. AlmaLinux 8 and Rocky Linux 8 are supported until
 2029-05-31, and both ship an image frozen at the final 8.10 point release —
 which is not the same thing as the distribution approaching end of life.
 
-Both Fedora entries are the exception to that figure: each expands to a 5 GiB
-disk, so both are built with 5 GiB. The size is read off each image's own
+The Fedora entries are the exception to that figure: each expands to a 5 GiB
+disk, so all three are built with 5 GiB. The size is read off each image's own
 `qemu-img info` "virtual size" rather than assumed from the family.
 
-Both Fedora entries share a preparation script of their own,
-`tpl_prep_fedora`, rather than the RHEL one. Fedora 44 was read the same way as
+All three Fedora entries share a preparation script of their own,
+`tpl_prep_fedora`, rather than the RHEL one. Fedora 45 was read the same way as
+44, and 44 as 43, rather than assumed to match: same default user, same
+`lock_passwd`, same sshd `Include`, same 5 GiB image, the same three-entry
+partition table as 44, and `xe-guest-utilities-latest` present in its
+repositories. Fedora 44 was read the same way as
 43 rather than assumed to match it — same default user, same `lock_passwd`,
 same sshd `Include`, same 5 GiB image, and `xe-guest-utilities-latest` present
 in its repositories too. Its partition table has three entries to 43's four,
@@ -264,7 +269,7 @@ per-distribution work are all solved generically:
    signature itself is not verified.
 3. **Guest preparation.** `tpl_prep_rhel` is the `dnf` counterpart to
    `tpl_prep_debian` and serves the RHEL rebuilds — AlmaLinux, CentOS Stream
-   and Rocky Linux, all releases. Both Fedora entries have their own,
+   and Rocky Linux, all releases. All three Fedora entries have their own,
    `tpl_prep_fedora`, because their guest tools do not come from the ISO the way
    the rebuilds' do. Alpine has `tpl_prep_alpine`, written for its `sh`, `apk`
    and OpenRC.

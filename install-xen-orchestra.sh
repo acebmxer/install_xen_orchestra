@@ -10932,7 +10932,7 @@ xostor_menu() {
 #      Confirmed rather than assumed: Ubuntu packages xe-guest-utilities (which
 #      Debian 13 does not), so there both the ISO path and the apt fallback
 #      work. tpl_prep_rhel is the dnf counterpart and serves the RHEL rebuilds
-#      -- AlmaLinux, CentOS Stream and Rocky, all releases. Both Fedora entries
+#      -- AlmaLinux, CentOS Stream and Rocky, all releases. All three Fedora entries
 #      have their own, tpl_prep_fedora: install.sh does not recognise Fedora
 #      and refuses, so its guest tools come from the documented -d/-m override,
 #      the ISO tarball, or Fedora's own package -- the tiers linux_util's
@@ -11093,6 +11093,15 @@ TPL_CATALOG=(
     # tpl_disk_supports_uefi looks for and the build never assumes a partition
     # count.
     "fedora44|Fedora 44|44|https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-44-1.7.x86_64.qcow2|fedora|tpl_prep_fedora|5"
+    # Fedora 45: read the same way as 44 and identical on every point that
+    # matters -- default user fedora, lock_passwd: True, sshd carrying the
+    # Include line, SELINUX enforcing, cloud-utils-growpart present, and the
+    # same 5 GiB virtual size off `qemu-img info`. Its GPT has the same three
+    # partitions as 44 (BIOS boot, EFI system partition, btrfs root), so it is
+    # published as UEFI the same way. xe-guest-utilities-latest, cloud-init and
+    # cloud-utils-growpart are all in its repositories. The published
+    # Fedora-Cloud-45-1.4-x86_64-CHECKSUM digest matched the image downloaded.
+    "fedora45|Fedora 45|45|https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2|fedora|tpl_prep_fedora|5"
     # Rocky Linux 8, 9 and 10: same family as AlmaLinux and CentOS Stream, so all
     # three run the same tpl_prep_rhel rather than a copy. Every point below was
     # read off the GenericCloud image itself -- 8.10, 9.8 and 10.2:

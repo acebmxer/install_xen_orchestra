@@ -10,6 +10,17 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ## [Unreleased]
 
+### Added
+
+- **Fedora 45 template.** `--build-templates` can now build a "Fedora 45
+  Cloud-init" template, login `fedora`. Read the same way as 44 rather than
+  assumed to match it: same default user, same `lock_passwd: True`, same sshd
+  `Include` line, SELinux enforcing, the same 5 GiB virtual size and
+  three-entry partition table with an EFI system partition, and
+  `xe-guest-utilities-latest`, `cloud-init` and `cloud-utils-growpart` all in
+  its repositories. It shares `tpl_prep_fedora` with 43 and 44, and its
+  checksum file name is derived from the image name as before.
+
 ## [0.10.1] - 2026-11-19
 
 ### Added
