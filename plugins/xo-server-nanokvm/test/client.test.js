@@ -161,6 +161,22 @@ test('a trailing slash on baseUrl is stripped before building request URLs', asy
   assert.ok(calls.every(url => !url.includes('///')))
 })
 
+test('a Base URL with a long run of slashes not at the end is read quickly (#126)', () => {
+  // 200,000 slashes followed by another character: the old trailing-slash
+  // regex took several seconds on this; the loop takes well under a millisecond.
+  const baseUrl = 'https://kvm.example.com' + '/'.repeat(200000) + 'x'
+  const started = process.hrtime.bigint()
+  const client = new NanoKvmClient(device({ baseUrl }))
+  const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6
+
+  assert.equal(client._baseUrl, baseUrl)
+  assert.ok(elapsedMs < 1000, `constructor took ${elapsedMs} ms`)
+})
+
+test('a Base URL made only of slashes becomes empty', () => {
+  assert.equal(new NanoKvmClient(device({ baseUrl: '///' }))._baseUrl, '')
+})
+
 test('concurrent requests coalesce into a single login attempt', async t => {
   let loginCalls = 0
   const originalFetch = global.fetch

@@ -15,11 +15,22 @@ class NanoKvmError extends Error {
 }
 exports.NanoKvmError = NanoKvmError
 
+// Removes any trailing "/" from a configured Base URL. A plain loop rather
+// than `replace(/\/+$/, '')`: that pattern backtracks from every "/" of a run
+// that is not at the end, so its time grows with the square of the run (#126).
+function stripTrailingSlashes(url) {
+  let end = url.length
+  while (end > 0 && url[end - 1] === '/') {
+    end--
+  }
+  return url.slice(0, end)
+}
+
 class NanoKvmClient {
   // `device` is one entry of the plugin's `devices` configuration array:
   // { label, baseUrl, username, password, hostId }
   constructor(device) {
-    this._baseUrl = device.baseUrl.replace(/\/+$/, '')
+    this._baseUrl = stripTrailingSlashes(device.baseUrl)
     this._username = device.username
     this._password = device.password
     this._label = device.label || this._baseUrl

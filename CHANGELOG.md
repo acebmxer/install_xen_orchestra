@@ -21,6 +21,15 @@ This installer builds Xen Orchestra from source and tracks the official
   its repositories. It shares `tpl_prep_fedora` with 43 and 44, and its
   checksum file name is derived from the image name as before.
 
+### Fixed
+
+- **`xo-server-nanokvm` no longer stalls on a Base URL with a long run of
+  slashes (#126).** Trailing `/` were trimmed with a pattern whose time grows
+  with the square of a run of slashes that is not at the end, so a badly
+  pasted Base URL could hold up xo-server while the plugin loads (200,000
+  slashes took over 6 seconds). They are now trimmed with a plain loop. The
+  plugin's version is now 0.1.2.
+
 ## [0.10.1] - 2026-11-19
 
 ### Added
