@@ -23,6 +23,10 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ### Fixed
 
+- **`--adjust-memory` no longer prints a fake `FATAL ERROR` (#127).** The
+  explanation before the heap-size question included a copy of the node crash
+  message, which looked like the tool itself had failed. It now says in plain
+  words that the xo-server log will mention running out of heap memory.
 - **`xo-server-nanokvm` no longer stalls on a Base URL with a long run of
   slashes (#126).** Trailing `/` were trimmed with a pattern whose time grows
   with the square of a run of slashes that is not at the end, so a badly

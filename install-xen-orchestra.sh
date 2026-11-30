@@ -8721,13 +8721,10 @@ adjust_xo_memory() {
     if [[ "$total_ram_mb" -le 0 ]]; then
         log_warning "Could not detect total system RAM."
     fi
-    echo "If xo-server runs out of memory you will see this in the logs"
-    echo "(journalctl -u xo-server.service):"
+    echo "If xo-server runs out of memory it stops, and its log says it ran out"
+    echo "of heap memory (journalctl -u xo-server.service)."
     echo ""
-    echo "    FATAL ERROR: CALL_AND_RETRY_LAST Allocation failed -"
-    echo "    JavaScript heap out of memory"
-    echo ""
-    echo "Raising the VM's RAM alone does not fix it — the xo-server service"
+    echo "Raising the VM's RAM alone does not fix that — the xo-server service"
     echo "must also tell node how much heap it may use."
     echo ""
     echo "The recommended heap leaves ~512 MB for the Debian OS itself."

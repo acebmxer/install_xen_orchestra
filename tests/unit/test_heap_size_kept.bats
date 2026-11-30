@@ -49,6 +49,25 @@ setup() {
     grep -qE '^ExecStart=[^ ]* --max-old-space-size=6000 /opt/xen-orchestra/packages/xo-server/dist/cli.mjs$' "$UNIT_OUT"
 }
 
+# #127: the explanation printed by --adjust-memory showed a copy of the node
+# crash message, which users read as the tool itself failing. Run the real
+# function against a temporary unit file and check what it prints.
+@test "adjust_xo_memory prints no crash message and still points at the log" {
+    local f="$BATS_TEST_TMPDIR/xo-server.service"
+    printf '[Service]\nExecStart=/usr/local/bin/node /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' > "$f"
+    eval "$(declare -f adjust_xo_memory | sed "s|/etc/systemd/system/xo-server.service|$f|")"
+    # shellcheck disable=SC2317
+    prompt_yes_no() { return 0; }
+    DRY_RUN=true
+    NON_INTERACTIVE=true
+    run adjust_xo_memory
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Raising the VM's RAM alone"* ]]
+    [[ "$output" == *"journalctl -u xo-server.service"* ]]
+    [[ "$output" != *"FATAL ERROR"* ]]
+    [[ "$output" != *"CALL_AND_RETRY_LAST"* ]]
+}
+
 @test "rewriting a unit with no heap size adds none" {
     xo_service_heap_limit() { :; }
     run create_systemd_service
