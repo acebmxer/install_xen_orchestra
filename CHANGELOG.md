@@ -12,6 +12,12 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ### Added
 
+- **`--deploy` offers the Vates VM sizes (#128).** Instead of asking for vCPUs
+  and memory as two bare numbers, `--deploy` now shows Small (2 vCPU / 4 GB),
+  Medium (4 vCPU / 8 GB) and Large (8 vCPU / 16 GB), each with what it is for
+  (backup jobs, V2V, more pools), as Vates lists them for the XOA appliance.
+  Pressing Enter still gives 2 vCPU / 4 GB. Custom keeps the old two
+  questions. Disk size is still asked separately.
 - **Fedora 45 template.** `--build-templates` can now build a "Fedora 45
   Cloud-init" template, login `fedora`. Read the same way as 44 rather than
   assumed to match it: same default user, same `lock_passwd: True`, same sshd

@@ -1770,3 +1770,68 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
     [[ "$fallback" != *"&> /dev/null"* ]]
     [[ "$fallback" != *"&>/dev/null"* ]]
 }
+
+# --- deploy_prompt_vm_size (#128) -------------------------------------------
+
+# deploy_read_validated reads /dev/tty, so the tests feed it from SIZE_ANSWERS:
+# one line per call, an empty line meaning "pressed Enter" (the default).
+_feed_deploy_answers() {
+    ANSWERS=("$@")
+    deploy_read_validated() {
+        local reply="${ANSWERS[0]:-}"
+        ANSWERS=("${ANSWERS[@]:1}")
+        printf -v "$4" '%s' "${reply:-$3}"
+    }
+}
+
+@test "pressing Enter at the size question gives the Small size" {
+    _feed_deploy_answers ""
+    deploy_prompt_vm_size >/dev/null
+    [ "$DEPLOY_VCPUS" = "2" ]
+    [ "$DEPLOY_RAM_GB" = "4" ]
+}
+
+@test "Medium is 4 vCPU and 8 GB" {
+    _feed_deploy_answers "2"
+    deploy_prompt_vm_size >/dev/null
+    [ "$DEPLOY_VCPUS" = "4" ]
+    [ "$DEPLOY_RAM_GB" = "8" ]
+}
+
+@test "Large is 8 vCPU and 16 GB" {
+    _feed_deploy_answers "3"
+    deploy_prompt_vm_size >/dev/null
+    [ "$DEPLOY_VCPUS" = "8" ]
+    [ "$DEPLOY_RAM_GB" = "16" ]
+}
+
+@test "Custom asks for the vCPU and memory numbers" {
+    _feed_deploy_answers "4" "6" "12"
+    deploy_prompt_vm_size >/dev/null
+    [ "$DEPLOY_VCPUS" = "6" ]
+    [ "$DEPLOY_RAM_GB" = "12" ]
+}
+
+@test "the preset sizes do not ask for vCPU or memory numbers" {
+    _feed_deploy_answers "2" "99" "99"
+    deploy_prompt_vm_size >/dev/null
+    [ "$DEPLOY_VCPUS" = "4" ]
+    [ "$DEPLOY_RAM_GB" = "8" ]
+}
+
+@test "the size question explains each size and offers Small as the default" {
+    _feed_deploy_answers ""
+    run deploy_prompt_vm_size
+    [[ "$output" == *"Small   2 vCPU /  4 GB"* ]]
+    [[ "$output" == *"A few pools, no backup jobs, no V2V (default)"* ]]
+    [[ "$output" == *"Backup jobs, V2V, more pools"* ]]
+    [[ "$output" == *"Large infrastructures with backup jobs"* ]]
+    [[ "$output" == *"resize the VM later"* ]]
+}
+
+@test "the VM spec prompts ask for the size, not for vCPUs and memory directly" {
+    local body
+    body=$(declare -f deploy_prompt_vm_specs)
+    [[ "$body" == *"deploy_prompt_vm_size"* ]]
+    [[ "$body" != *"Memory in GB"* ]]
+}

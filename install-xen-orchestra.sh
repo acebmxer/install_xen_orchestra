@@ -6832,6 +6832,42 @@ deploy_pick_network() {
     DEPLOY_NETWORK_UUID="$DEPLOY_CHOICE"
 }
 
+# Ask how big the VM should be, offering the three sizes Vates publishes for
+# the XOA appliance (https://docs.xen-orchestra.com/getting-started/requirements
+# #xoa-vm-specifications) with the reason each exists. Sets DEPLOY_VCPUS and
+# DEPLOY_RAM_GB. Small is the default, so pressing Enter keeps the install the
+# size it has always been; Custom falls back to asking for each number.
+#
+# Disk size is not part of this: Vates gives one disk figure for every size.
+deploy_prompt_vm_size() {
+    echo "How big should the Xen Orchestra VM be?"
+    echo ""
+    echo "  1) Small   2 vCPU /  4 GB RAM"
+    echo "             A few pools, no backup jobs, no V2V (default)"
+    echo "  2) Medium  4 vCPU /  8 GB RAM"
+    echo "             Backup jobs, V2V, more pools"
+    echo "  3) Large   8 vCPU / 16 GB RAM"
+    echo "             Large infrastructures with backup jobs"
+    echo "  4) Custom  Type your own numbers"
+    echo ""
+    echo "These are Vates' own sizes for the XOA appliance. Xen Orchestra builds from"
+    echo "source, so under 4 GB the build may fail. You can resize the VM later: shut"
+    echo "it down, change the vCPUs and RAM, and start it again."
+    echo ""
+
+    local size
+    deploy_read_validated "Size" '^[1-4]$' "1" size
+    case "$size" in
+        1) DEPLOY_VCPUS=2; DEPLOY_RAM_GB=4 ;;
+        2) DEPLOY_VCPUS=4; DEPLOY_RAM_GB=8 ;;
+        3) DEPLOY_VCPUS=8; DEPLOY_RAM_GB=16 ;;
+        4)
+            deploy_read_validated "vCPUs" '^[1-9][0-9]*$' "2" DEPLOY_VCPUS
+            deploy_read_validated "Memory in GB (XO needs 4 GB or more)" '^[1-9][0-9]*$' "4" DEPLOY_RAM_GB
+            ;;
+    esac
+}
+
 # Collect VM sizing and guest OS settings.
 deploy_prompt_vm_specs() {
     echo ""
@@ -6842,8 +6878,7 @@ deploy_prompt_vm_specs() {
 
     deploy_read_validated "VM name" '^[A-Za-z0-9][A-Za-z0-9._-]*$' "xen-orchestra" DEPLOY_VM_NAME
     deploy_read_validated "Hostname for the guest" '^[a-z0-9][a-z0-9-]*$' "xen-orchestra" DEPLOY_HOSTNAME
-    deploy_read_validated "vCPUs" '^[1-9][0-9]*$' "2" DEPLOY_VCPUS
-    deploy_read_validated "Memory in GB (XO needs 4 GB or more)" '^[1-9][0-9]*$' "4" DEPLOY_RAM_GB
+    deploy_prompt_vm_size
 
     while true; do
         deploy_read_validated "Disk size in GB" '^[1-9][0-9]*$' "20" DEPLOY_DISK_GB
