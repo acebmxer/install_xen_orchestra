@@ -10,6 +10,8 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-11-30
+
 ### Added
 
 - **`--deploy` offers the Vates VM sizes (#128).** Instead of asking for vCPUs
@@ -26,6 +28,22 @@ This installer builds Xen Orchestra from source and tracks the official
   `xe-guest-utilities-latest`, `cloud-init` and `cloud-utils-growpart` all in
   its repositories. It shares `tpl_prep_fedora` with 43 and 44, and its
   checksum file name is derived from the image name as before.
+
+### Changed
+
+- **The default Node.js version is 24 again, not the newest LTS (#130).** Since
+  0.10.0 the default `NODE_VERSION` was `lts`, which today means Node.js 26. On
+  Node 26 Xen Orchestra's outgoing web requests fail. Calls to XO Proxies were
+  confirmed on a real XO: the proxy was healthy, but XO showed it as
+  unreachable. Vates' open fix (vatesfr/xen-orchestra#10721) lists web hooks,
+  Netbox, Icinga2, OIDC discovery, patches, and URL and ESXi imports as broken
+  too; those were not run here. A config with no `NODE_VERSION` line now gets
+  24, and the sample config ships `NODE_VERSION=24`. **A config written by
+  0.10.0 or 0.10.1 contains `NODE_VERSION=lts` and stays on Node.js 26.** To
+  move it, set `NODE_VERSION=24` in `xo-config.cfg` and run `--rebuild`.
+  `--update` is not enough: with no new Xen Orchestra code it stops at
+  "Already up to date" and leaves Node.js alone. `NODE_VERSION=lts` still works
+  for anyone who wants the newest LTS.
 
 ### Fixed
 
@@ -163,14 +181,13 @@ This installer builds Xen Orchestra from source and tracks the official
   Node.js drift warning uses the same lookup. If nodejs.org cannot be
   reached, the install stops with a message that says so and names the
   alternative of setting a number; the drift check on an update only warns.
-  `lts` is not the default: the default stays `24`. The newest LTS line is
-  Node.js 26, and on it Xen Orchestra's outgoing web requests fail (calls to
-  XO Proxies, web hooks, Netbox, Icinga2, OIDC discovery, patches, URL and
-  ESXi imports, per Vates' open fix vatesfr/xen-orchestra#10721; the proxy
-  case was confirmed on a real XO, where the proxy was healthy but XO showed
-  it as unreachable). Set `NODE_VERSION=lts` to follow the newest LTS anyway.
-  With it, an update moves Node.js to a new major version when a new LTS line
-  is out. (#110, #130)
+  `lts` is also the new default, matching the install docs and the script's
+  own header, which already said "latest LTS by default". The default was a
+  fixed `24`, which stopped being the latest LTS when Node.js 26 became LTS.
+  An existing `xo-config.cfg` that sets `NODE_VERSION=24` keeps Node.js 24; a
+  new install, or a config with the line removed, gets the newest LTS, and an
+  update then moves Node.js to a new major version when a new LTS line is
+  out. (#110)
 
 ### Fixed
 
@@ -2987,7 +3004,8 @@ This installer builds Xen Orchestra from source and tracks the official
   from source with a self-signed certificate and a systemd service;
   configurable service user.
 
-[Unreleased]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.9.9...v0.10.0
 [0.9.9]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.9.8...v0.9.9
