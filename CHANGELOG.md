@@ -29,6 +29,14 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ### Fixed
 
+- **`--proxy` and `--deploy` now say why the login to the pool master failed
+  (#129).** Any failed ssh login ended in "check your credentials", even when
+  ssh had stopped on a changed host key before the password was asked for (a
+  reinstalled host gets new host keys). The script now reads ssh's own error and
+  says which it was: a changed host key (with the command to check the
+  fingerprint on the host, `ssh-keygen -R` to forget the old one, and a warning
+  to stop if the fingerprints differ), a refused user name or password, or a
+  host that cannot be reached. ssh's last line is shown after it.
 - **`--adjust-memory` no longer prints a fake `FATAL ERROR` (#127).** The
   explanation before the heap-size question included a copy of the node crash
   message, which looked like the tool itself had failed. It now says in plain

@@ -4375,15 +4375,18 @@ install_xo_proxy() {
 
     log_info "Testing SSH connection to $HOST_USERNAME@$POOL_MASTER_IP..."
     local ssh_ok=0
+    # ssh's errors are kept, not discarded, so a failure can say what went wrong
+    # (a password prompt is written to the terminal, not to stderr).
+    local ssh_err="${DEPLOY_WORKDIR}/ssh-test-err"
     if command -v sshpass >/dev/null 2>&1; then
-        SSHPASS="$HOST_PASSWORD" sshpass -e ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" &>/dev/null || ssh_ok=$?
+        SSHPASS="$HOST_PASSWORD" sshpass -e ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null 2>"$ssh_err" || ssh_ok=$?
     else
         log_info "sshpass is not installed, so ssh will ask for that password once more."
         log_info "  (installing sshpass would avoid the second prompt; nothing else changes)"
-        ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null || ssh_ok=$?
+        ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null 2>"$ssh_err" || ssh_ok=$?
     fi
     if (( ssh_ok != 0 )); then
-        log_error "Failed to connect to Pool Master. Please check your credentials."
+        explain_pool_master_ssh_failure "$ssh_err"
         exit 1
     fi
     log_success "SSH connection successful"
@@ -4883,6 +4886,48 @@ pool_master_hostkey_opts() {
     else
         POOL_HOSTKEY_OPTS=(-o StrictHostKeyChecking=accept-new)
     fi
+}
+
+# Say why an ssh login to the pool master failed, from ssh's own error text.
+#
+# ssh exits 255 for every failure -- a changed host key, a wrong password, an
+# unreachable host -- so the exit status cannot tell them apart. The text can.
+# Both --proxy and --deploy used to answer every failure with "check your
+# credentials", which sent someone whose password was fine (the host had been
+# reinstalled, so its host key changed and ssh stopped before asking for the
+# password) to retype it. Do not add a third copy of this message. (#129)
+#
+# Argument: a file holding what ssh wrote to stderr.
+explain_pool_master_ssh_failure() {
+    local err_file="$1" err="" last
+    [[ -r "$err_file" ]] && err=$(<"$err_file")
+
+    case "$err" in
+        *"REMOTE HOST IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*)
+            log_error "The SSH host key of ${POOL_MASTER_IP} is not the one this machine saved earlier."
+            log_error "Your password was not tried. This happens after a host is reinstalled."
+            log_error "  1. On that host's own console, run:"
+            log_error "       ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"
+            log_error "  2. If that fingerprint is the one you expect, make this machine forget the old key:"
+            log_error "       ssh-keygen -R ${POOL_MASTER_IP}"
+            log_error "  3. Run this again. It will show the new fingerprint for you to confirm."
+            log_error "If the fingerprints differ, stop: something else is answering on that address."
+            ;;
+        *"Permission denied"*)
+            log_error "The pool master refused the login. Check the user name and password."
+            ;;
+        *"timed out"*|*"Connection refused"*|*"No route to host"*|*"Could not resolve"*|*"unreachable"*)
+            log_error "Could not reach ${POOL_MASTER_IP} on port 22. Check the address and that the host is up."
+            ;;
+        *)
+            log_error "Could not log in to the pool master."
+            ;;
+    esac
+
+    # Whatever the cause, show what ssh itself said last.
+    last=$(printf '%s\n' "$err" | grep -v '^[[:space:]]*$' | tail -n 1)
+    [[ -n "$last" ]] && log_error "ssh said: ${last}"
+    return 0
 }
 
 dom0_exec() {
@@ -6757,10 +6802,12 @@ deploy_connect_pool_master() {
     deploy_verify_host_key
 
     log_info "Connecting to ${HOST_USERNAME}@${POOL_MASTER_IP}..."
-    # Not redirected: in prompt mode this is where ssh asks for the password,
-    # and hiding its prompt would look like a hang.
-    if ! dom0_exec "true"; then
-        log_error "Could not connect to the pool master. Check the address and credentials."
+    # Only stderr is kept, for explain_pool_master_ssh_failure: in prompt mode
+    # this is where ssh asks for the password, and that prompt goes to the
+    # terminal, not to stderr, so it is still shown.
+    local ssh_err="${DEPLOY_WORKDIR}/ssh-test-err"
+    if ! dom0_exec "true" 2>"$ssh_err"; then
+        explain_pool_master_ssh_failure "$ssh_err"
         exit 1
     fi
 
