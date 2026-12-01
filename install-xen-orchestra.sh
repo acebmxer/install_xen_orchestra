@@ -21,7 +21,7 @@ trap 'on_script_error "$LINENO" "$BASH_COMMAND"' ERR
 # Based on: https://docs.xen-orchestra.com/install-from-sources
 #
 # This script installs Xen Orchestra from source with:
-# - Node.js (latest LTS by default; configurable via NODE_VERSION in xo-config.cfg)
+# - Node.js (24 by default; configurable via NODE_VERSION in xo-config.cfg)
 # - Self-signed SSL certificate
 # - Direct ports 80/443 (no proxy)
 # - Systemd service management
@@ -659,7 +659,7 @@ load_config() {
     TURBO_CACHE_ENABLED=${TURBO_CACHE_ENABLED:-true}
     TWINSTOR_VERSION=${TWINSTOR_VERSION:-0.7.4}
     TWINSTOR_SHA256=${TWINSTOR_SHA256:-0122a43a1b07bb253a33e5ec1b947a0eb9490ecbc83347585eeed804c20679f4}
-    NODE_VERSION=${NODE_VERSION:-lts}
+    NODE_VERSION=${NODE_VERSION:-24}
     SERVICE_USER=${SERVICE_USER:-root}
     DEBUG_MODE=${DEBUG_MODE:-false}
     BIND_ADDRESS=${BIND_ADDRESS:-0.0.0.0}

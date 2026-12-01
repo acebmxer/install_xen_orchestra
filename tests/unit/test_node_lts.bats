@@ -75,3 +75,20 @@ JSON
     run validate_config
     [ "$status" -eq 0 ]
 }
+
+# Vates' open fix vatesfr/xen-orchestra#10721 says Node 26, the newest LTS line,
+# breaks XO's outgoing web requests (calls to XO Proxies among them), so the
+# default stays on 24 until it ships. (#130)
+@test "a config that leaves NODE_VERSION out gets Node.js 24, not the newest LTS" {
+    CONFIG_FILE="${BATS_TEST_TMPDIR}/xo-config.cfg"
+    SAMPLE_CONFIG="${BATS_TEST_DIRNAME}/../../sample-xo-config.cfg"
+    cp "$SAMPLE_CONFIG" "$CONFIG_FILE"
+    sed -i '/^NODE_VERSION=/d' "$CONFIG_FILE"
+    unset NODE_VERSION
+    result=$(load_config >/dev/null 2>&1; echo "$NODE_VERSION")
+    [ "$result" = "24" ]
+}
+
+@test "the sample config ships NODE_VERSION=24" {
+    grep -qx 'NODE_VERSION=24' "${BATS_TEST_DIRNAME}/../../sample-xo-config.cfg"
+}

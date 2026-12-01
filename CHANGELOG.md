@@ -155,13 +155,14 @@ This installer builds Xen Orchestra from source and tracks the official
   Node.js drift warning uses the same lookup. If nodejs.org cannot be
   reached, the install stops with a message that says so and names the
   alternative of setting a number; the drift check on an update only warns.
-  `lts` is also the new default, matching the install docs and the script's
-  own header, which already said "latest LTS by default". The default was a
-  fixed `24`, which stopped being the latest LTS when Node.js 26 became LTS.
-  An existing `xo-config.cfg` that sets `NODE_VERSION=24` keeps Node.js 24; a
-  new install, or a config with the line removed, gets the newest LTS, and an
-  update then moves Node.js to a new major version when a new LTS line is
-  out. (#110)
+  `lts` is not the default: the default stays `24`. The newest LTS line is
+  Node.js 26, and on it Xen Orchestra's outgoing web requests fail (calls to
+  XO Proxies, web hooks, Netbox, Icinga2, OIDC discovery, patches, URL and
+  ESXi imports, per Vates' open fix vatesfr/xen-orchestra#10721; the proxy
+  case was confirmed on a real XO, where the proxy was healthy but XO showed
+  it as unreachable). Set `NODE_VERSION=lts` to follow the newest LTS anyway.
+  With it, an update moves Node.js to a new major version when a new LTS line
+  is out. (#110, #130)
 
 ### Fixed
 
