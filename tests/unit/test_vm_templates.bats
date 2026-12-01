@@ -590,7 +590,7 @@ teardown() {
     done
 }
 
-@test "both Fedora rows are buildable and share one prep script" {
+@test "every Fedora row is buildable and shares one prep script" {
     # Not tpl_prep_rhel: Fedora's guest tools do not come from the ISO the way
     # the rebuilds' do -- install.sh refuses on Fedora, and Fedora packages
     # xe-guest-utilities-latest where they package nothing -- so Fedora has a
@@ -598,8 +598,9 @@ teardown() {
     #
     # 44 was read the same way as 43 rather than assumed to match it: same
     # default user, same lock_passwd, same sshd include, same 5 GiB image, and
-    # xe-guest-utilities-latest present in its repositories too. A second copy
-    # of the script for it would be how one of them stops getting fixes.
+    # xe-guest-utilities-latest present in its repositories too. 45 was read
+    # the same way as 44. A second copy of the script for either would be how
+    # one of them stops getting fixes.
     local row key prep found=0
     for row in "${TPL_CATALOG[@]}"; do
         key=$(tpl_field "$row" 1)
@@ -609,8 +610,8 @@ teardown() {
         [ "$prep" = "tpl_prep_fedora" ]
         ! tpl_is_placeholder "$row"
     done
-    # 43 and 44.
-    [ "$found" -eq 2 ]
+    # 43, 44 and 45.
+    [ "$found" -eq 3 ]
 }
 
 @test "every Fedora row asks for a disk that fits its 5 GiB image" {
@@ -1657,6 +1658,9 @@ SHA256 (${base}) = e56066c58606191e96184de9a9183a3af33c59bcbd8740d8b10ca054a7a89
 
     url='https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-44-1.7.x86_64.qcow2'
     [ "$(deploy_checksum_source "$url")" = "Fedora-Cloud-44-1.7-x86_64-CHECKSUM 256" ]
+
+    url='https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2'
+    [ "$(deploy_checksum_source "$url")" = "Fedora-Cloud-45-1.4-x86_64-CHECKSUM 256" ]
 }
 
 @test "a future Fedora compose resolves without the table being edited" {

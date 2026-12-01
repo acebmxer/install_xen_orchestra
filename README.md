@@ -7,10 +7,10 @@
 [![Issues](https://img.shields.io/github/issues/acebmxer/install_xen_orchestra)](https://github.com/acebmxer/install_xen_orchestra/issues)
 [![Stars](https://img.shields.io/github/stars/acebmxer/install_xen_orchestra)](https://github.com/acebmxer/install_xen_orchestra/stargazers)
 [![Forks](https://img.shields.io/github/forks/acebmxer/install_xen_orchestra)](https://github.com/acebmxer/install_xen_orchestra/forks)
-[![Unique cloners](https://img.shields.io/badge/unique%20cloners-100-brightgreen)](https://github.com/acebmxer/install_xen_orchestra/graphs/traffic)
+[![Unique cloners](https://img.shields.io/badge/unique%20cloners-73-brightgreen)](https://github.com/acebmxer/install_xen_orchestra/graphs/traffic)
 [![Shell: Bash](https://img.shields.io/badge/shell-bash-4EAA25?logo=gnubash&logoColor=white)](install-xen-orchestra.sh)
 [![Platform: Linux](https://img.shields.io/badge/platform-linux-333333?logo=linux&logoColor=white)](#supported-operating-systems)
-[![Tests](https://img.shields.io/badge/tests-679%20unit-informational)](https://github.com/acebmxer/install_xen_orchestra/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-695%20unit-informational)](https://github.com/acebmxer/install_xen_orchestra/actions/workflows/ci.yml)
 [![Distros tested](https://img.shields.io/badge/distros%20tested-14-informational)](#supported-operating-systems)
 [![ShellCheck](https://img.shields.io/badge/shellcheck-clean-brightgreen)](https://github.com/acebmxer/install_xen_orchestra/actions/workflows/ci.yml)
 
@@ -86,7 +86,7 @@ own documented method exactly:
 
 - Install: the same build-from-source steps as
   [docs.xen-orchestra.com/install-from-sources](https://docs.xen-orchestra.com/install-from-sources)
-  (Node.js latest LTS, the same system packages, the same build commands).
+  (Node.js 24 by default, the same system packages, the same build commands).
 - Update: the same `git pull && yarn && yarn build` Vates documents.
 - XO Proxy: the same `wget -qO- https://xoa.io/proxy/deploy | bash` one-liner
   Vates publishes — this script only automates typing it over SSH. If the XO
@@ -312,6 +312,7 @@ template uses:
     [ ] Debian 13 (Trixie) (login: debian)
     [ ] Fedora 43 (login: fedora)
     [ ] Fedora 44 (login: fedora)
+    [ ] Fedora 45 (login: fedora)
     [ ] Rocky Linux 8 (login: rocky)
     [ ] Rocky Linux 9 (login: rocky)
     [ ] Rocky Linux 10 (login: rocky)
@@ -340,7 +341,7 @@ templates you already have.
 
 Every distribution in the catalogue is buildable: AlmaLinux 8, 9 and 10,
 Alpine Linux 3.24, CentOS Stream 9 and 10, Debian 12 (Bookworm) and 13
-(Trixie), Fedora 43 and 44, Rocky Linux 8, 9 and 10, and the three Ubuntu LTS
+(Trixie), Fedora 43, 44 and 45, Rocky Linux 8, 9 and 10, and the three Ubuntu LTS
 releases — 22.04 (Jammy), 24.04 (Noble) and 26.04 (Resolute). The full walkthrough — what each
 template contains, how the boot firmware is chosen, requirements, and what to do
 when a build fails — is in [docs/templates.md](docs/templates.md).
@@ -360,7 +361,7 @@ Key settings:
 | `INSTALL_DIR` | /opt/xen-orchestra | Installation directory |
 | `SSL_CERT_DAYS` | 825 | Validity of the generated self-signed certificate, in days |
 | `GIT_BRANCH` | master | Git branch (tags are not supported) |
-| `NODE_VERSION` | lts | Node.js version: `lts` for the newest LTS line, a major (e.g. `24`), or a pinned release (e.g. `24.15.0`) |
+| `NODE_VERSION` | 24 | Node.js version: a major (e.g. `24`), a pinned release (e.g. `24.15.0`), or `lts` for the newest LTS line (Node.js 26 breaks XO Proxy calls for now) |
 | `SERVICE_USER` | root | Service user — root by default; any username runs XO non-root |
 | `BACKUP_KEEP` | 5 | Number of backups to retain |
 | `TURBO_CACHE_ENABLED` | true | Reuse turbo's local build cache on `--update` instead of rebuilding every package (`--rebuild` always builds cold) |

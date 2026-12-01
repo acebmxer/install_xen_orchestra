@@ -51,6 +51,24 @@ repository inside the guest, and its static address. From there it:
    ejected at the same point; the VDI itself is left alone, since it is the
    pool's shared copy.
 
+**Choosing the VM size**
+
+`--deploy` offers the three sizes Vates publishes for the XOA appliance (see
+[XOA VM specifications](https://docs.xen-orchestra.com/getting-started/requirements#xoa-vm-specifications)),
+with what each is for:
+
+| Size | vCPUs | RAM | For |
+|---|---|---|---|
+| Small (default) | 2 | 4 GB | A few pools, no backup jobs, no V2V |
+| Medium | 4 | 8 GB | Backup jobs, V2V, more pools |
+| Large | 8 | 16 GB | Large infrastructures with backup jobs |
+
+Pressing Enter picks Small. Choose Custom to type your own vCPU and memory
+numbers; Xen Orchestra builds from source, so you are warned if you go under
+4 GB. The disk size is a separate question (default 20 GB) because Vates gives
+one disk figure for every size. The VM can be resized later: shut it down,
+change the vCPUs and RAM, and start it again.
+
 **Changing settings the prompts don't cover**
 
 `--deploy` only asks about the HTTP/HTTPS ports and the git branch. Everything

@@ -21,7 +21,7 @@ trap 'on_script_error "$LINENO" "$BASH_COMMAND"' ERR
 # Based on: https://docs.xen-orchestra.com/install-from-sources
 #
 # This script installs Xen Orchestra from source with:
-# - Node.js (latest LTS by default; configurable via NODE_VERSION in xo-config.cfg)
+# - Node.js (24 by default; configurable via NODE_VERSION in xo-config.cfg)
 # - Self-signed SSL certificate
 # - Direct ports 80/443 (no proxy)
 # - Systemd service management
@@ -659,7 +659,7 @@ load_config() {
     TURBO_CACHE_ENABLED=${TURBO_CACHE_ENABLED:-true}
     TWINSTOR_VERSION=${TWINSTOR_VERSION:-0.7.4}
     TWINSTOR_SHA256=${TWINSTOR_SHA256:-0122a43a1b07bb253a33e5ec1b947a0eb9490ecbc83347585eeed804c20679f4}
-    NODE_VERSION=${NODE_VERSION:-lts}
+    NODE_VERSION=${NODE_VERSION:-24}
     SERVICE_USER=${SERVICE_USER:-root}
     DEBUG_MODE=${DEBUG_MODE:-false}
     BIND_ADDRESS=${BIND_ADDRESS:-0.0.0.0}
@@ -4375,15 +4375,18 @@ install_xo_proxy() {
 
     log_info "Testing SSH connection to $HOST_USERNAME@$POOL_MASTER_IP..."
     local ssh_ok=0
+    # ssh's errors are kept, not discarded, so a failure can say what went wrong
+    # (a password prompt is written to the terminal, not to stderr).
+    local ssh_err="${DEPLOY_WORKDIR}/ssh-test-err"
     if command -v sshpass >/dev/null 2>&1; then
-        SSHPASS="$HOST_PASSWORD" sshpass -e ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" &>/dev/null || ssh_ok=$?
+        SSHPASS="$HOST_PASSWORD" sshpass -e ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null 2>"$ssh_err" || ssh_ok=$?
     else
         log_info "sshpass is not installed, so ssh will ask for that password once more."
         log_info "  (installing sshpass would avoid the second prompt; nothing else changes)"
-        ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null || ssh_ok=$?
+        ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null 2>"$ssh_err" || ssh_ok=$?
     fi
     if (( ssh_ok != 0 )); then
-        log_error "Failed to connect to Pool Master. Please check your credentials."
+        explain_pool_master_ssh_failure "$ssh_err"
         exit 1
     fi
     log_success "SSH connection successful"
@@ -4883,6 +4886,48 @@ pool_master_hostkey_opts() {
     else
         POOL_HOSTKEY_OPTS=(-o StrictHostKeyChecking=accept-new)
     fi
+}
+
+# Say why an ssh login to the pool master failed, from ssh's own error text.
+#
+# ssh exits 255 for every failure -- a changed host key, a wrong password, an
+# unreachable host -- so the exit status cannot tell them apart. The text can.
+# Both --proxy and --deploy used to answer every failure with "check your
+# credentials", which sent someone whose password was fine (the host had been
+# reinstalled, so its host key changed and ssh stopped before asking for the
+# password) to retype it. Do not add a third copy of this message. (#129)
+#
+# Argument: a file holding what ssh wrote to stderr.
+explain_pool_master_ssh_failure() {
+    local err_file="$1" err="" last
+    [[ -r "$err_file" ]] && err=$(<"$err_file")
+
+    case "$err" in
+        *"REMOTE HOST IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*)
+            log_error "The SSH host key of ${POOL_MASTER_IP} is not the one this machine saved earlier."
+            log_error "Your password was not tried. This happens after a host is reinstalled."
+            log_error "  1. On that host's own console, run:"
+            log_error "       ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"
+            log_error "  2. If that fingerprint is the one you expect, make this machine forget the old key:"
+            log_error "       ssh-keygen -R ${POOL_MASTER_IP}"
+            log_error "  3. Run this again. It will show the new fingerprint for you to confirm."
+            log_error "If the fingerprints differ, stop: something else is answering on that address."
+            ;;
+        *"Permission denied"*)
+            log_error "The pool master refused the login. Check the user name and password."
+            ;;
+        *"timed out"*|*"Connection refused"*|*"No route to host"*|*"Could not resolve"*|*"unreachable"*)
+            log_error "Could not reach ${POOL_MASTER_IP} on port 22. Check the address and that the host is up."
+            ;;
+        *)
+            log_error "Could not log in to the pool master."
+            ;;
+    esac
+
+    # Whatever the cause, show what ssh itself said last.
+    last=$(printf '%s\n' "$err" | grep -v '^[[:space:]]*$' | tail -n 1)
+    [[ -n "$last" ]] && log_error "ssh said: ${last}"
+    return 0
 }
 
 dom0_exec() {
@@ -6757,10 +6802,12 @@ deploy_connect_pool_master() {
     deploy_verify_host_key
 
     log_info "Connecting to ${HOST_USERNAME}@${POOL_MASTER_IP}..."
-    # Not redirected: in prompt mode this is where ssh asks for the password,
-    # and hiding its prompt would look like a hang.
-    if ! dom0_exec "true"; then
-        log_error "Could not connect to the pool master. Check the address and credentials."
+    # Only stderr is kept, for explain_pool_master_ssh_failure: in prompt mode
+    # this is where ssh asks for the password, and that prompt goes to the
+    # terminal, not to stderr, so it is still shown.
+    local ssh_err="${DEPLOY_WORKDIR}/ssh-test-err"
+    if ! dom0_exec "true" 2>"$ssh_err"; then
+        explain_pool_master_ssh_failure "$ssh_err"
         exit 1
     fi
 
@@ -6832,6 +6879,42 @@ deploy_pick_network() {
     DEPLOY_NETWORK_UUID="$DEPLOY_CHOICE"
 }
 
+# Ask how big the VM should be, offering the three sizes Vates publishes for
+# the XOA appliance (https://docs.xen-orchestra.com/getting-started/requirements
+# #xoa-vm-specifications) with the reason each exists. Sets DEPLOY_VCPUS and
+# DEPLOY_RAM_GB. Small is the default, so pressing Enter keeps the install the
+# size it has always been; Custom falls back to asking for each number.
+#
+# Disk size is not part of this: Vates gives one disk figure for every size.
+deploy_prompt_vm_size() {
+    echo "How big should the Xen Orchestra VM be?"
+    echo ""
+    echo "  1) Small   2 vCPU /  4 GB RAM"
+    echo "             A few pools, no backup jobs, no V2V (default)"
+    echo "  2) Medium  4 vCPU /  8 GB RAM"
+    echo "             Backup jobs, V2V, more pools"
+    echo "  3) Large   8 vCPU / 16 GB RAM"
+    echo "             Large infrastructures with backup jobs"
+    echo "  4) Custom  Type your own numbers"
+    echo ""
+    echo "These are Vates' own sizes for the XOA appliance. Xen Orchestra builds from"
+    echo "source, so under 4 GB the build may fail. You can resize the VM later: shut"
+    echo "it down, change the vCPUs and RAM, and start it again."
+    echo ""
+
+    local size
+    deploy_read_validated "Size" '^[1-4]$' "1" size
+    case "$size" in
+        1) DEPLOY_VCPUS=2; DEPLOY_RAM_GB=4 ;;
+        2) DEPLOY_VCPUS=4; DEPLOY_RAM_GB=8 ;;
+        3) DEPLOY_VCPUS=8; DEPLOY_RAM_GB=16 ;;
+        4)
+            deploy_read_validated "vCPUs" '^[1-9][0-9]*$' "2" DEPLOY_VCPUS
+            deploy_read_validated "Memory in GB (XO needs 4 GB or more)" '^[1-9][0-9]*$' "4" DEPLOY_RAM_GB
+            ;;
+    esac
+}
+
 # Collect VM sizing and guest OS settings.
 deploy_prompt_vm_specs() {
     echo ""
@@ -6842,8 +6925,7 @@ deploy_prompt_vm_specs() {
 
     deploy_read_validated "VM name" '^[A-Za-z0-9][A-Za-z0-9._-]*$' "xen-orchestra" DEPLOY_VM_NAME
     deploy_read_validated "Hostname for the guest" '^[a-z0-9][a-z0-9-]*$' "xen-orchestra" DEPLOY_HOSTNAME
-    deploy_read_validated "vCPUs" '^[1-9][0-9]*$' "2" DEPLOY_VCPUS
-    deploy_read_validated "Memory in GB (XO needs 4 GB or more)" '^[1-9][0-9]*$' "4" DEPLOY_RAM_GB
+    deploy_prompt_vm_size
 
     while true; do
         deploy_read_validated "Disk size in GB" '^[1-9][0-9]*$' "20" DEPLOY_DISK_GB
@@ -8721,13 +8803,10 @@ adjust_xo_memory() {
     if [[ "$total_ram_mb" -le 0 ]]; then
         log_warning "Could not detect total system RAM."
     fi
-    echo "If xo-server runs out of memory you will see this in the logs"
-    echo "(journalctl -u xo-server.service):"
+    echo "If xo-server runs out of memory it stops, and its log says it ran out"
+    echo "of heap memory (journalctl -u xo-server.service)."
     echo ""
-    echo "    FATAL ERROR: CALL_AND_RETRY_LAST Allocation failed -"
-    echo "    JavaScript heap out of memory"
-    echo ""
-    echo "Raising the VM's RAM alone does not fix it — the xo-server service"
+    echo "Raising the VM's RAM alone does not fix that — the xo-server service"
     echo "must also tell node how much heap it may use."
     echo ""
     echo "The recommended heap leaves ~512 MB for the Debian OS itself."
@@ -10932,7 +11011,7 @@ xostor_menu() {
 #      Confirmed rather than assumed: Ubuntu packages xe-guest-utilities (which
 #      Debian 13 does not), so there both the ISO path and the apt fallback
 #      work. tpl_prep_rhel is the dnf counterpart and serves the RHEL rebuilds
-#      -- AlmaLinux, CentOS Stream and Rocky, all releases. Both Fedora entries
+#      -- AlmaLinux, CentOS Stream and Rocky, all releases. All three Fedora entries
 #      have their own, tpl_prep_fedora: install.sh does not recognise Fedora
 #      and refuses, so its guest tools come from the documented -d/-m override,
 #      the ISO tarball, or Fedora's own package -- the tiers linux_util's
@@ -11093,6 +11172,15 @@ TPL_CATALOG=(
     # tpl_disk_supports_uefi looks for and the build never assumes a partition
     # count.
     "fedora44|Fedora 44|44|https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-44-1.7.x86_64.qcow2|fedora|tpl_prep_fedora|5"
+    # Fedora 45: read the same way as 44 and identical on every point that
+    # matters -- default user fedora, lock_passwd: True, sshd carrying the
+    # Include line, SELINUX enforcing, cloud-utils-growpart present, and the
+    # same 5 GiB virtual size off `qemu-img info`. Its GPT has the same three
+    # partitions as 44 (BIOS boot, EFI system partition, btrfs root), so it is
+    # published as UEFI the same way. xe-guest-utilities-latest, cloud-init and
+    # cloud-utils-growpart are all in its repositories. The published
+    # Fedora-Cloud-45-1.4-x86_64-CHECKSUM digest matched the image downloaded.
+    "fedora45|Fedora 45|45|https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2|fedora|tpl_prep_fedora|5"
     # Rocky Linux 8, 9 and 10: same family as AlmaLinux and CentOS Stream, so all
     # three run the same tpl_prep_rhel rather than a copy. Every point below was
     # read off the GenericCloud image itself -- 8.10, 9.8 and 10.2:
