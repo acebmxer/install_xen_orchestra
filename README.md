@@ -232,6 +232,10 @@ nano xo-config.cfg   # edit to your liking
 
 If `xo-config.cfg` doesn't exist, it will be created automatically from the sample.
 
+The machine needs at least **4 GB of RAM**, which Vates requires for building
+Xen Orchestra from source. With less, install, update, rebuild and restore stop
+before changing anything and show the RAM installed next to the 4 GB required.
+
 ## Deploying to a New VM (`--deploy`)
 
 No Linux VM to install into? `--deploy` builds one for you — it creates a

@@ -42,11 +42,14 @@ half updated, and restoring the backup is the way back.
 
 ## Build fails with OOM / out-of-memory error
 
-The Yarn build is memory-intensive. On hosts with less than 2 GB RAM the
-Node.js process can be killed by the kernel OOM killer mid-build, leaving an
-incomplete install.
+The Yarn build is memory-intensive. Vates requires at least 4 GB of RAM to
+build Xen Orchestra from source, so the installer refuses to install, update,
+rebuild or restore on a machine with less, and shows the RAM installed next to
+the 4 GB required. Give the machine more RAM (for a VM: shut it down, raise its
+memory, start it) and run it again.
 
-Add or increase swap to give the build room:
+If a build on a 4 GB machine is still killed by the kernel OOM killer
+mid-build, add or increase swap to give the build room:
 
 ```bash
 sudo fallocate -l 2G /swapfile

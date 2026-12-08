@@ -10,6 +10,15 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ## [Unreleased]
 
+### Added
+
+- **Builds need at least 4 GB of RAM (#133).** Vates now states that building
+  Xen Orchestra from source needs at least 4 GB of RAM. Install, update,
+  rebuild and restore check the machine first and, with less, stop before
+  anything is changed, quoting Vates' requirement and showing the RAM installed
+  next to the 4 GB required. `--deploy`'s Custom size no longer accepts less
+  than 4 GB of memory: it shows the same requirement and asks again.
+
 ## [0.10.2] - 2026-11-30
 
 ### Added

@@ -2007,6 +2007,50 @@ ensure_swap_space() {
     log_success "Swap space created: ${MIN_SWAP_MB}MB"
 }
 
+# Vates' minimum RAM for building Xen Orchestra from source, quoted word for
+# word in the refusal below so the user sees the requirement is theirs
+# (https://docs.xen-orchestra.com/getting-started/install-from-sources).
+# --deploy uses the same figure as the floor for the VM it creates.
+XO_BUILD_MIN_RAM_GB=4
+XO_BUILD_RAM_REQUIREMENT_TEXT="In order to build xen-orchestra from sources, you will need at least 4GB of RAM."
+# The kernel's MemTotal is the installed RAM minus what firmware and the kernel
+# itself keep back, so a 4 GB machine reports a little under 4 GB. Accept up
+# to this much below the requirement, or every 4 GB VM would be refused.
+XO_BUILD_RAM_SLACK_MB=512
+
+# Stop before anything is changed when this machine has less RAM than Vates
+# requires for a build. Called at the start of every action that builds XO
+# (install, update, rebuild, restore). Swap is not counted: the requirement
+# is for RAM, and ensure_swap_space only keeps a 4 GB build from running out.
+require_build_memory() {
+    local meminfo="${XO_MEMINFO_FILE:-/proc/meminfo}"
+    local total_kb=""
+    total_kb=$(awk '/^MemTotal:/ {print $2}' "$meminfo" 2>/dev/null) || total_kb=""
+
+    if [[ ! "$total_kb" =~ ^[0-9]+$ ]] || (( total_kb == 0 )); then
+        log_warning "Could not read this machine's RAM from ${meminfo}; skipping the ${XO_BUILD_MIN_RAM_GB} GB check."
+        return 0
+    fi
+
+    local total_mb=$((total_kb / 1024))
+    local floor_mb=$((XO_BUILD_MIN_RAM_GB * 1024 - XO_BUILD_RAM_SLACK_MB))
+    if (( total_mb >= floor_mb )); then
+        return 0
+    fi
+
+    local installed_gb
+    installed_gb=$(awk -v kb="$total_kb" 'BEGIN { printf "%.1f", kb / 1048576 }')
+
+    echo ""
+    log_error "This machine does not have enough RAM to build Xen Orchestra."
+    log_error "Vates: \"${XO_BUILD_RAM_REQUIREMENT_TEXT}\""
+    log_error "  Required:  ${XO_BUILD_MIN_RAM_GB} GB RAM"
+    log_error "  Installed: ${installed_gb} GB RAM"
+    log_error "Nothing was changed. Give this machine at least ${XO_BUILD_MIN_RAM_GB} GB of RAM"
+    log_error "(for a VM: shut it down, raise its memory, start it) and run this again."
+    exit 1
+}
+
 # Check that every JS chunk referenced in xo-web's index.html exists on disk.
 # After a Vite or build-tool version bump the chunk hashes change; if the
 # Vite cache served a stale index.html the browser requests files that were
@@ -3158,6 +3202,9 @@ restore_xo() {
         exit 1
     fi
 
+    # A restore rebuilds XO after removing the current install: refuse first.
+    require_build_memory
+
     # Build sorted (newest first) list of backups
     local BACKUPS=()
     while IFS= read -r -d '' dir; do
@@ -3742,6 +3789,8 @@ update_xo() {
 
     log_info "New version available. Proceeding with update..."
 
+    require_build_memory
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY-RUN] Would update from commit ${INSTALLED_COMMIT:0:12} to ${REMOTE_COMMIT:0:12}"
         log_info "[DRY-RUN] Would stop service, create backup, pull latest, rebuild, restart"
@@ -3883,6 +3932,7 @@ rebuild_xo() {
 
     # Refuse before anything is stopped or removed.
     require_remote_branch "$CURRENT_BRANCH"
+    require_build_memory
 
     local CURRENT_COMMIT
     CURRENT_COMMIT=$(get_installed_commit)
@@ -4280,6 +4330,7 @@ install_xo() {
     check_not_root
     check_sudo
     check_systemctl
+    require_build_memory
     load_config
     detect_package_manager
     detect_os
@@ -6898,8 +6949,9 @@ deploy_prompt_vm_size() {
     echo "  4) Custom  Type your own numbers"
     echo ""
     echo "These are Vates' own sizes for the XOA appliance. Xen Orchestra builds from"
-    echo "source, so under 4 GB the build may fail. You can resize the VM later: shut"
-    echo "it down, change the vCPUs and RAM, and start it again."
+    echo "source, and Vates requires at least ${XO_BUILD_MIN_RAM_GB} GB of RAM for that."
+    echo "You can resize the VM later: shut it down, change the vCPUs and RAM, and"
+    echo "start it again."
     echo ""
 
     local size
@@ -6910,7 +6962,15 @@ deploy_prompt_vm_size() {
         3) DEPLOY_VCPUS=8; DEPLOY_RAM_GB=16 ;;
         4)
             deploy_read_validated "vCPUs" '^[1-9][0-9]*$' "2" DEPLOY_VCPUS
-            deploy_read_validated "Memory in GB (XO needs 4 GB or more)" '^[1-9][0-9]*$' "4" DEPLOY_RAM_GB
+            while true; do
+                deploy_read_validated "Memory in GB (at least ${XO_BUILD_MIN_RAM_GB})" '^[1-9][0-9]*$' \
+                    "$XO_BUILD_MIN_RAM_GB" DEPLOY_RAM_GB
+                if (( DEPLOY_RAM_GB >= XO_BUILD_MIN_RAM_GB )); then
+                    break
+                fi
+                log_warning "Vates: \"${XO_BUILD_RAM_REQUIREMENT_TEXT}\""
+                log_warning "  Required: ${XO_BUILD_MIN_RAM_GB} GB RAM   You entered: ${DEPLOY_RAM_GB} GB"
+            done
             ;;
     esac
 }
@@ -6934,10 +6994,6 @@ deploy_prompt_vm_specs() {
         fi
         log_warning "Disk must be at least ${XO_DEPLOY_MIN_DISK_GB} GB (the cloud image alone is 3 GB)."
     done
-
-    if (( DEPLOY_RAM_GB < 4 )); then
-        log_warning "Xen Orchestra builds from source and may fail to build with under 4 GB."
-    fi
 
     deploy_read_validated "Admin username for the VM (used for SSH)" \
         '^[a-z_][a-z0-9_-]*$' "xo" DEPLOY_ADMIN_USER
