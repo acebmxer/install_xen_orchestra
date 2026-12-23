@@ -10,6 +10,8 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-22
+
 ### Added
 
 - **Builds need at least 4 GB of RAM (#133).** Vates now states that building
@@ -3013,7 +3015,8 @@ This installer builds Xen Orchestra from source and tracks the official
   from source with a self-signed certificate and a systemd service;
   configurable service user.
 
-[Unreleased]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/acebmxer/install_xen_orchestra/compare/v0.9.9...v0.10.0
