@@ -1812,6 +1812,24 @@ _feed_deploy_answers() {
     [ "$DEPLOY_RAM_GB" = "12" ]
 }
 
+@test "Custom refuses memory under 4 GB and asks again (#133)" {
+    _feed_deploy_answers "4" "2" "3" "2" "6"
+    run deploy_prompt_vm_size
+    [[ "$output" == *'Vates: "In order to build xen-orchestra from sources, you will need at least 4GB of RAM."'* ]]
+    [[ "$output" == *"Required: 4 GB RAM   You entered: 3 GB"* ]]
+    [[ "$output" == *"Required: 4 GB RAM   You entered: 2 GB"* ]]
+
+    _feed_deploy_answers "4" "2" "3" "2" "6"
+    deploy_prompt_vm_size >/dev/null 2>&1
+    [ "$DEPLOY_RAM_GB" = "6" ]
+}
+
+@test "Custom accepts exactly 4 GB without asking again" {
+    _feed_deploy_answers "4" "2" "4" "99"
+    deploy_prompt_vm_size >/dev/null 2>&1
+    [ "$DEPLOY_RAM_GB" = "4" ]
+}
+
 @test "the preset sizes do not ask for vCPU or memory numbers" {
     _feed_deploy_answers "2" "99" "99"
     deploy_prompt_vm_size >/dev/null

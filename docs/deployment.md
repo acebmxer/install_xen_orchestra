@@ -64,8 +64,8 @@ with what each is for:
 | Large | 8 | 16 GB | Large infrastructures with backup jobs |
 
 Pressing Enter picks Small. Choose Custom to type your own vCPU and memory
-numbers; Xen Orchestra builds from source, so you are warned if you go under
-4 GB. The disk size is a separate question (default 20 GB) because Vates gives
+numbers; memory must be at least 4 GB, which Vates requires for building Xen
+Orchestra from source, and a smaller number is asked again. The disk size is a separate question (default 20 GB) because Vates gives
 one disk figure for every size. The VM can be resized later: shut it down,
 change the vCPUs and RAM, and start it again.
 
