@@ -1,8 +1,10 @@
 version: 2
+# GitHub reads this file from main only.
 updates:
-  # Keep the GitHub Actions used in CI (e.g. actions/checkout) up to date.
+  # The actions are pinned to a commit; this keeps those pins up to date.
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
     commit-message:

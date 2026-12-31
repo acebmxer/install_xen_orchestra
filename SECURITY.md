@@ -22,7 +22,8 @@ suspected vulnerability.
 
 Use GitHub's private vulnerability reporting:
 
-1. Open the repository's **Security** tab.
+1. Open the repository's
+   [**Security** tab](https://github.com/acebmxer/install_xen_orchestra/security).
 2. Click **Report a vulnerability**.
 3. Include the affected version (`./install-xen-orchestra.sh --version`), a
    description, reproduction steps, and the impact.

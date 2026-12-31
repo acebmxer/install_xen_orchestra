@@ -2,51 +2,17 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main, dev]
   pull_request:
-    branches: ["**"]
+  workflow_dispatch:
+  # A weakness can become known in a week without changes. Runs on main only.
+  schedule:
+    - cron: "17 5 * * 1"
 
-# This workflow only checks out the repo, lints, and runs tests -- it never
-# pushes or otherwise writes back, so the default token gets read-only access
-# rather than the broader default GitHub grants an unscoped workflow.
 permissions:
   contents: read
 
 jobs:
-  shellcheck:
-    name: ShellCheck
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install ShellCheck
-        run: sudo apt-get install -y shellcheck
-
-      - name: Run ShellCheck on main script and helper scripts
-        run: shellcheck -S warning install-xen-orchestra.sh scripts/*.sh
-
-  trivy:
-    name: Trivy (secrets & misconfig)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # This project ships a shell script, not a container image, so there is
-      # no `trivy image` target and no dependency manifest for a vuln scan to
-      # walk. What applies is a filesystem scan: secrets accidentally
-      # committed anywhere in the repo, and misconfigurations in the
-      # integration Dockerfiles (test fixtures, not a published image).
-      - name: Run Trivy filesystem scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: secret,misconfig
-          severity: CRITICAL,HIGH
-          exit-code: 1
-
   unit-tests:
     name: BATS Unit Tests
     runs-on: ubuntu-latest
@@ -144,3 +110,40 @@ jobs:
 
       - name: Run integration tests (${{ matrix.distro }})
         run: docker run --rm xo-test-${{ matrix.distro }}
+
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    env:
+      SHFMT: docker.io/mvdan/shfmt:v3.15.0@sha256:4a9d293d2cef5cd7da51d71b73636c3de2b832d64255a1e3c68dd9682e7345fb
+      SHELLCHECK: docker.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List the scripts
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$SHFMT" -f . | grep -v '^vendor/' > "$RUNNER_TEMP/scripts"
+          cat "$RUNNER_TEMP/scripts"
+      - name: ShellCheck
+        run: xargs -d '\n' docker run --rm -v "$PWD:/mnt:ro" -w /mnt "$SHELLCHECK" < "$RUNNER_TEMP/scripts"
+      - name: Layout (shfmt)
+        run: xargs -d '\n' docker run --rm -v "$PWD:/src:ro" -w /src "$SHFMT" -d < "$RUNNER_TEMP/scripts"
+
+  security:
+    name: Trivy (secrets, settings, packages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Passwords and keys left in a file, unsafe settings in Dockerfiles and the
+      # like, and packages with a known hole that has a fix.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

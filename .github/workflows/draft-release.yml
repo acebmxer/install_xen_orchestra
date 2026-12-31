@@ -1,0 +1,71 @@
+name: Draft release
+
+# After a new version is merged into main, this makes a DRAFT release v<version>
+# with the notes from CHANGELOG.md. Nobody makes a release or tag by hand: read the
+# draft and publish it. Publishing creates the tag, on the commit that was merged.
+#
+# A version is new when CHANGELOG.md has a dated section for it and it has no tag
+# yet. Any other merge drafts nothing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: draft-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Always main: a run by hand can be started from another branch.
+          ref: main
+          persist-credentials: false
+
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::CHANGELOG.md must give a plain x.y.z number, found '$version'"
+            exit 1
+          fi
+          tag="v$version"
+          commit=$(git rev-parse HEAD)
+
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no section for $version yet. Nothing to release."
+            exit 0
+          fi
+          # Listed rather than looked up: a request that fails has to stop the run,
+          # not pass for "there is no tag" or "there is no draft yet".
+          tags=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [ -n "$tags" ]; then
+            echo "$tag is already released. Nothing to do."
+            exit 0
+          fi
+
+          .github/scripts/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+          draft=$(gh release list --limit 1000 --json tagName,isDraft \
+            --jq ".[] | select(.tagName == \"$tag\") | .isDraft")
+          if [ -z "$draft" ]; then
+            gh release create "$tag" --draft --target "$commit" \
+              --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+            echo "Made the draft $tag. Read it and publish it." >> "$GITHUB_STEP_SUMMARY"
+          else
+            # The notes may have been edited by hand, so only the commit moves.
+            gh release edit "$tag" --draft --target "$commit" --title "$tag"
+            echo "The draft $tag now points at the newest commit. Its notes were left alone." >> "$GITHUB_STEP_SUMMARY"
+          fi
