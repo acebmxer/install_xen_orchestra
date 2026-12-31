@@ -67,7 +67,7 @@ TXT
 
 @test "--proxy and --deploy no longer answer every failure with the credentials message" {
     script="${BATS_TEST_DIRNAME}/../../install-xen-orchestra.sh"
-    ! grep -q "Please check your credentials" "$script"
-    ! grep -q "Check the address and credentials" "$script"
+    ! grep -q "Please check your credentials" "$script" || false
+    ! grep -q "Check the address and credentials" "$script" || false
     [ "$(grep -c 'explain_pool_master_ssh_failure "\$ssh_err"' "$script")" -eq 2 ]
 }

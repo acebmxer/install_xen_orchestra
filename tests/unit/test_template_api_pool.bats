@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# The quotes in POOLS, PIFS, TEMPLATES and VDIS are part of the JSON.
+# shellcheck disable=SC2089,SC2090
 # The API template build takes everything from one pool. With XO managing
 # several pools it used to read the first pool id and the first default_SR
 # independently (possibly from different pools), take the management network,

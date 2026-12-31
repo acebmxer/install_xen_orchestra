@@ -48,9 +48,9 @@ proxy_body() {
     is_ipv4_or_dhcp dhcp
     is_ipv4_or_dhcp DHCP
     is_ipv4_or_dhcp 10.0.0.5
-    ! is_ipv4_or_dhcp 10.0.0.
-    ! is_ipv4_or_dhcp "foo bar"
-    ! is_ipv4_or_dhcp 999.999.999.999
+    ! is_ipv4_or_dhcp 10.0.0. || false
+    ! is_ipv4_or_dhcp "foo bar" || false
+    ! is_ipv4_or_dhcp 999.999.999.999 || false
 }
 
 @test "is_host_or_ipv4 takes names and real addresses only" {
@@ -59,10 +59,10 @@ proxy_body() {
     is_host_or_ipv4 pool.ntp.org
     is_host_or_ipv4 ntp1
     is_host_or_ipv4 192.168.1.1
-    ! is_host_or_ipv4 "foo bar"
-    ! is_host_or_ipv4 10.0.0.
-    ! is_host_or_ipv4 999.1.1.1
-    ! is_host_or_ipv4 ""
-    ! is_host_or_ipv4 "a..b"
-    ! is_host_or_ipv4 "-bad"
+    ! is_host_or_ipv4 "foo bar" || false
+    ! is_host_or_ipv4 10.0.0. || false
+    ! is_host_or_ipv4 999.1.1.1 || false
+    ! is_host_or_ipv4 "" || false
+    ! is_host_or_ipv4 "a..b" || false
+    ! is_host_or_ipv4 "-bad" || false
 }

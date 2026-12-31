@@ -189,7 +189,7 @@ reported_backup() {
     local name
     name="$(basename "$(reported_backup)")"
     # A newer backup that --backup-file must not pick instead.
-    cp -r "${XO_TEST_ROOT}/backups/${name}" "${XO_TEST_ROOT}/backups/xo-backup-29990101_000000"
+    cp -R "${XO_TEST_ROOT}/backups/${name}" "${XO_TEST_ROOT}/backups/xo-backup-29990101_000000"
     echo decoy >"${XO_TEST_ROOT}/backups/xo-backup-29990101_000000/marker"
     run bash "$SCENARIO" restore "$name"
     [ "$status" -eq 0 ]

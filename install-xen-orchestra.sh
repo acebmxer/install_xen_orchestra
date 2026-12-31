@@ -546,9 +546,9 @@ self_update_script() {
         fi
         log_warning "Script auto-update failed: $pull_err"
         # Distinguish between file conflicts and diverged history
-        if printf '%s' "$pull_err" | grep -qi "untracked working tree files\|would be overwritten"; then
+        if grep -qi "untracked working tree files\|would be overwritten" <<<"$pull_err"; then
             log_warning "Untracked local files conflict with incoming changes in ${SCRIPT_DIR}."
-        elif printf '%s' "$pull_err" | grep -qi "not possible to fast-forward\|diverge"; then
+        elif grep -qi "not possible to fast-forward\|diverge" <<<"$pull_err"; then
             log_warning "Local branch has diverged from origin/${current_branch}."
         else
             log_warning "Local modifications detected in ${SCRIPT_DIR}."
@@ -836,7 +836,7 @@ detect_legacy_system_state() {
         if [[ -f "$SUDOERS_FILE" ]] && grep -q "chmod\|chown\|mkdir\|SETENV" "$SUDOERS_FILE" 2>/dev/null; then
             LEGACY_SYSTEM_CHANGES+=("Sudoers: remove chmod/chown/mkdir/SETENV (keep mount/umount/findmnt per official docs)")
         fi
-        if id -nG "$SERVICE_USER" 2>/dev/null | grep -qw root; then
+        if grep -qw root <<<"$(id -nG "$SERVICE_USER" 2>/dev/null)"; then
             LEGACY_SYSTEM_CHANGES+=("User: remove ${SERVICE_USER} from root group (no longer needed)")
         fi
     fi
@@ -1229,7 +1229,7 @@ install_dependencies() {
         fi
 
         # Try to install libfuse2t64 (newer systems) or fall back to libfuse2
-        if apt-cache search "^libfuse2t64" 2>/dev/null | grep -q libfuse2t64; then
+        if grep -q libfuse2t64 <<<"$(apt-cache search "^libfuse2t64" 2>/dev/null)"; then
             # shellcheck disable=SC2086
             run_cmd $PKG_INSTALL $BASE_PACKAGES libfuse2t64
         else
@@ -1242,7 +1242,7 @@ install_dependencies() {
         # Check if it's RHEL 10+ or similar where Redis is replaced by Valkey
         if [[ "$PKG_MANAGER" == "dnf" ]]; then
             # Check if Redis package exists, fall back to Valkey if not
-            if dnf list available 2>/dev/null | grep -q "^redis"; then
+            if grep -q "^redis" <<<"$(dnf list available 2>/dev/null)"; then
                 # shellcheck disable=SC2086
                 run_cmd $PKG_INSTALL redis
             else
@@ -1436,7 +1436,7 @@ remove_existing_nodejs() {
 
     # Remove package-managed Node.js
     if [[ "$PKG_MANAGER" == "apt" ]]; then
-        if dpkg -l nodejs 2>/dev/null | grep -q '^ii'; then
+        if grep -q '^ii' <<<"$(dpkg -l nodejs 2>/dev/null)"; then
             log_info "Removing package-managed Node.js..."
             run_cmd sudo apt-get remove -y nodejs 2>/dev/null || true
         fi
@@ -1472,7 +1472,7 @@ remove_existing_nodejs() {
 resolve_node_lts_major() {
     local index major
     index=$(curl -fsSL --max-time 30 https://nodejs.org/dist/index.json 2>/dev/null) || return 1
-    major=$(printf '%s\n' "$index" | grep -m1 '"lts":"' | sed -E 's/.*"version":"v([0-9]+)\..*/\1/')
+    major=$(grep -m1 '"lts":"' <<<"$index" | sed -E 's/.*"version":"v([0-9]+)\..*/\1/')
     [[ "$major" =~ ^[0-9]+$ ]] || return 1
     printf '%s\n' "$major"
 }
@@ -1675,7 +1675,7 @@ flush_redis_tokens() {
         return 0
     fi
 
-    if ! timeout 5 redis-cli ping 2>/dev/null | grep -q PONG; then
+    if ! grep -q PONG <<<"$(timeout 5 redis-cli ping 2>/dev/null)"; then
         log_warning "Redis not responding — skipping token flush"
         return 0
     fi
@@ -1768,7 +1768,7 @@ check_orphaned_tokens() {
     if ! command -v redis-cli >/dev/null 2>&1; then
         return 0
     fi
-    if ! timeout 5 redis-cli ping 2>/dev/null | grep -q PONG; then
+    if ! grep -q PONG <<<"$(timeout 5 redis-cli ping 2>/dev/null)"; then
         return 0
     fi
 
@@ -1922,7 +1922,7 @@ setup_redis() {
         redis_cli="valkey-cli"
     fi
 
-    if [[ -n "$redis_cli" ]] && "$redis_cli" ping 2>/dev/null | grep -q PONG; then
+    if [[ -n "$redis_cli" ]] && grep -q PONG <<<"$("$redis_cli" ping 2>/dev/null)"; then
         log_success "Redis is running (${redis_svc:-server}, via ${redis_cli})"
     else
         log_error "Redis/Valkey is not running or not responding"
@@ -2762,7 +2762,7 @@ cleanup_stale_service_user() {
     # chgrp'd to that group — dropping the rule alone leaves the old account
     # with XenStore access on this boot and on every boot until the node is
     # recreated. Revoke both.
-    if id -nG "$prev" 2>/dev/null | tr ' ' '\n' | grep -qx 'xenstore'; then
+    if grep -qx 'xenstore' <<<"$(id -nG "$prev" 2>/dev/null | tr ' ' '\n')"; then
         log_info "Removing '${prev}' from the 'xenstore' group..."
         run_cmd sudo gpasswd -d "$prev" xenstore >/dev/null 2>&1 || true
         cleaned=true
@@ -3890,7 +3890,7 @@ update_xo() {
     # Apply security hardening (permissions, ownership, group cleanup)
     if [[ -n "$SERVICE_USER" ]] && [[ "$SERVICE_USER" != "root" ]]; then
         # Remove legacy root group membership from previous script versions
-        if id -nG "$SERVICE_USER" 2>/dev/null | grep -qw root; then
+        if grep -qw root <<<"$(id -nG "$SERVICE_USER" 2>/dev/null)"; then
             log_info "Removing ${SERVICE_USER} from root group (no longer needed)..."
             run_cmd sudo gpasswd -d "$SERVICE_USER" root 2>/dev/null || true
         fi
@@ -4188,7 +4188,7 @@ reconfigure_xo() {
         # Remove legacy root group membership from previous script versions
         # The old script added the service user to the root group for file access,
         # which is no longer needed (ownership is set to SERVICE_USER:SERVICE_USER)
-        if id -nG "$SERVICE_USER" 2>/dev/null | grep -qw root; then
+        if grep -qw root <<<"$(id -nG "$SERVICE_USER" 2>/dev/null)"; then
             log_info "Removing ${SERVICE_USER} from root group (no longer needed)..."
             run_cmd sudo gpasswd -d "$SERVICE_USER" root 2>/dev/null || true
         fi
@@ -4256,13 +4256,11 @@ wait_for_xo_ready() {
 
     for ((i = 1; i <= RETRIES; i++)); do
         # Try HTTPS endpoint; fall back to HTTP if HTTPS port is not 443
-        if curl -sk --max-time 3 "https://localhost:${HTTPS_PORT}" -o /dev/null -w "%{http_code}" 2>/dev/null \
-            | grep -qE '^[23]'; then
+        if grep -qE '^[23]' <<<"$(curl -sk --max-time 3 "https://localhost:${HTTPS_PORT}" -o /dev/null -w "%{http_code}" 2>/dev/null)"; then
             log_success "Xen Orchestra is ready (HTTPS on port ${HTTPS_PORT})"
             return 0
         fi
-        if curl -s --max-time 3 "http://localhost:${HTTP_PORT}" -o /dev/null -w "%{http_code}" 2>/dev/null \
-            | grep -qE '^[23]'; then
+        if grep -qE '^[23]' <<<"$(curl -s --max-time 3 "http://localhost:${HTTP_PORT}" -o /dev/null -w "%{http_code}" 2>/dev/null)"; then
             log_success "Xen Orchestra is ready (HTTP on port ${HTTP_PORT})"
             return 0
         fi
@@ -6216,6 +6214,7 @@ deploy_import_vdi_staged() {
         # so it is estimated at four times the compressed size; the conversion
         # itself checks the real figure once qemu-img can be asked.
         if [[ "$convert" == "true" ]]; then
+            # shellcheck disable=SC2017 # whole MB first is close enough, and can't overflow
             need_mb=$((size / 1048576 * 5 + 256))
         fi
     fi
@@ -10330,6 +10329,7 @@ ts_check_ha() {
     out=$(dom0_xe "pool-list params=ha-enabled,ha-host-failures-to-tolerate,ha-overcommitted") || out=""
     echo ""
     echo "Pool HA:"
+    # shellcheck disable=SC2001 # it indents every line
     echo "$out" | sed 's/^/  /'
     enabled=$(sed -n 's/^ha-enabled[^:]*: *//p' <<<"$out" | head -1)
     tolerate=$(sed -n 's/^ha-host-failures-to-tolerate[^:]*: *//p' <<<"$out" | head -1)
@@ -10695,6 +10695,7 @@ xs_op_status() {
     fi
     echo "  XOSTOR storage repositories"
     echo ""
+    # shellcheck disable=SC2001 # it indents every line
     echo "$srs" | sed 's/^/    /'
 
     for ((i = 0; i < ${#TS_HOST_IPS[@]}; i++)); do
@@ -12987,7 +12988,7 @@ tpl_json_id_matching() {
     local obj id
     # One object per line, id and all, so a match has the id beside it.
     while IFS= read -r obj; do
-        if printf '%s' "$obj" | grep -q "$grep_flag" -- "$pattern"; then
+        if grep -q "$grep_flag" -- "$pattern" <<<"$obj"; then
             id=$(printf '%s' "$obj" \
                 | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
             if [[ -n "$id" ]]; then
@@ -13288,6 +13289,7 @@ tpl_api_import_image() {
             # gives no size. Numeric before (( )), as there.
             local need_mb=4096 free_mb
             if [[ -n "$dl_size" ]] && ((dl_size > 0)); then
+                # shellcheck disable=SC2017 # whole MB first is close enough, and can't overflow
                 need_mb=$((dl_size / 1048576 * 5 + 256))
             fi
             free_mb=$(df -BM --output=avail "$TPL_API_STAGE_DIR" 2>/dev/null | tail -1 | tr -d ' M')
@@ -13920,7 +13922,7 @@ tpl_template_exists_dispatch() {
         local resp
         resp=$(tpl_api_get "vm-templates?fields=name_label,\$pool&filter=$(tpl_urlencode "name_label:\"$1\"")&limit=200" 2>/dev/null) || return 1
         resp=$(tpl_json_objects_where "$resp" '$pool' "$TPL_API_POOL_ID")
-        printf '%s' "$resp" | grep -qF "\"$1\""
+        grep -qF "\"$1\"" <<<"$resp"
     else
         tpl_template_exists "$1"
     fi
@@ -14225,7 +14227,7 @@ tpl_prompt_selection() {
     stty -echo 2>/dev/null || true
     _tpl_restore_term() {
         menu_show_cursor
-        [[ -n "$saved_tpl_stty" ]] && stty "$saved_tpl_stty" 2>/dev/null || stty echo 2>/dev/null
+        if [[ -z "$saved_tpl_stty" ]] || ! stty "$saved_tpl_stty" 2>/dev/null; then stty echo 2>/dev/null; fi
     }
 
     local row display user
@@ -14302,7 +14304,7 @@ tpl_prompt_selection() {
                 # warned about: the row already says "Coming Soon...", so a
                 # message would only repeat what is on screen.
                 if ! tpl_is_placeholder "${TPL_CATALOG[$cursor]}"; then
-                    picked[$cursor]=$((1 - picked[cursor]))
+                    picked[cursor]=$((1 - picked[cursor]))
                 fi
                 ;;
             ENTER)
@@ -15166,14 +15168,14 @@ MENU_NODE_VERSION="N/A"
 MENU_INFO_GATHERED=false
 
 # Hide/show cursor
-menu_hide_cursor() { printf "${M_CSI}?25l"; }
-menu_show_cursor() { printf "${M_CSI}?25h"; }
+menu_hide_cursor() { printf '%s' "${M_CSI}?25l"; }
+menu_show_cursor() { printf '%s' "${M_CSI}?25h"; }
 
 # Disable/enable terminal autowrap. With autowrap off the terminal clips any
 # line that overruns the right edge instead of spilling it onto column 0 of the
 # next row, where the in-place (\033[H) redraw would never overwrite it.
-menu_disable_wrap() { printf "${M_CSI}?7l"; }
-menu_enable_wrap() { printf "${M_CSI}?7h"; }
+menu_disable_wrap() { printf '%s' "${M_CSI}?7l"; }
+menu_enable_wrap() { printf '%s' "${M_CSI}?7h"; }
 
 # Gather commit and version info for the menu header. Runs its git
 # fetch/ls-remote round trips only once per script invocation -- see
@@ -16305,7 +16307,7 @@ menu_interactive_pick() {
     cleanup_menu() {
         menu_show_cursor
         menu_enable_wrap
-        [[ -n "$saved_stty" ]] && stty "$saved_stty" 2>/dev/null || stty echo 2>/dev/null
+        if [[ -z "$saved_stty" ]] || ! stty "$saved_stty" 2>/dev/null; then stty echo 2>/dev/null; fi
     }
     # Chain onto any EXIT trap already set rather than replacing it. An earlier
     # menu item may have one: the Template Library's tpl_cleanup shreds its
@@ -16354,7 +16356,7 @@ menu_interactive_pick() {
                     draw_menu
                     continue
                 fi
-                menu_get_pos $MENU_CURSOR
+                menu_get_pos "$MENU_CURSOR"
                 if [[ $MCOL -eq 2 ]]; then
                     # From the centered row, go up into the last row of the left column
                     menu_set_cursor 0 $((MENU_LEFT_COUNT - 1))
@@ -16385,7 +16387,7 @@ menu_interactive_pick() {
                     draw_menu
                     continue
                 fi
-                menu_get_pos $MENU_CURSOR
+                menu_get_pos "$MENU_CURSOR"
                 if [[ $MCOL -eq 2 ]]; then
                     # From the centered row, wrap to the top of the left column
                     menu_set_cursor 0 0
@@ -16413,27 +16415,27 @@ menu_interactive_pick() {
             LEFT)
                 # No second column to move to in the stacked layout
                 ((ML_TWO_COL == 0)) && continue
-                menu_get_pos $MENU_CURSOR
+                menu_get_pos "$MENU_CURSOR"
                 if [[ $MCOL -eq 1 ]]; then
                     local target_row=$MROW
                     [[ $target_row -ge $MENU_LEFT_COUNT ]] && target_row=$((MENU_LEFT_COUNT - 1))
-                    menu_set_cursor 0 $target_row
+                    menu_set_cursor 0 "$target_row"
                 fi
                 ;;
             RIGHT)
                 ((ML_TWO_COL == 0)) && continue
-                menu_get_pos $MENU_CURSOR
+                menu_get_pos "$MENU_CURSOR"
                 if [[ $MCOL -eq 0 ]]; then
                     local target_row=$MROW
                     [[ $target_row -ge $MENU_RIGHT_COUNT ]] && target_row=$((MENU_RIGHT_COUNT - 1))
-                    menu_set_cursor 1 $target_row
+                    menu_set_cursor 1 "$target_row"
                 fi
                 ;;
             SPACE)
                 if [[ ${MENU_SELECTED[$MENU_CURSOR]} -eq 1 ]]; then
-                    MENU_SELECTED[$MENU_CURSOR]=0
+                    MENU_SELECTED[MENU_CURSOR]=0
                 else
-                    MENU_SELECTED[$MENU_CURSOR]=1
+                    MENU_SELECTED[MENU_CURSOR]=1
                 fi
                 ;;
             ENTER)

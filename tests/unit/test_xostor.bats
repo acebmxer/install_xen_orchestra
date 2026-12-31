@@ -68,9 +68,9 @@ fake_pool() {
 @test "xs_valid_name accepts plain names and rejects shell characters" {
     xs_valid_name "XOSTOR"
     xs_valid_name "Lab pool 1.a_b-c"
-    ! xs_valid_name "x; reboot"
-    ! xs_valid_name "a'b"
-    ! xs_valid_name ""
+    ! xs_valid_name "x; reboot" || false
+    ! xs_valid_name "a'b" || false
+    ! xs_valid_name "" || false
 }
 
 @test "preflight passes on three matching hosts" {
@@ -109,7 +109,7 @@ fake_pool() {
     run xs_preflight
     [ "$status" -eq 1 ]
     [[ "$output" == *"already has a volume group named linstor_group"* ]]
-    ! grep -q "vgremove" "$SENT"
+    ! grep -q "vgremove" "$SENT" || false
 }
 
 @test "install: workers get packages first, the master last, then LVM, then one SR" {
@@ -137,8 +137,8 @@ fake_pool() {
     xs_wait_xapi() { return 0; }
     run xs_do_install
     [ "$status" -eq 0 ]
-    ! grep -q "lvcreate" "$SENT"
-    ! grep -q "10.0.0.2: pvcreate" "$SENT"
+    ! grep -q "lvcreate" "$SENT" || false
+    ! grep -q "10.0.0.2: pvcreate" "$SENT" || false
     grep -q "device-config:group-name=linstor_group device-config:redundancy=1 device-config:provisioning=thick" "$SENT"
 }
 
@@ -166,5 +166,5 @@ fake_pool() {
     }
     run xs_do_install
     [ "$status" -eq 1 ]
-    ! grep -q "pvcreate" "$SENT"
+    ! grep -q "pvcreate" "$SENT" || false
 }

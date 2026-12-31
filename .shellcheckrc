@@ -1,11 +1,19 @@
-# ShellCheck configuration for install-xen-orchestra.sh
+# ShellCheck configuration for the scripts of this project
 #
-# CI runs `shellcheck -S warning`. Everything not listed below is enforced;
-# fix new warnings rather than adding blanket disables here.
+# CI runs ShellCheck at its strictest level. Everything not listed below is
+# enforced; fix new findings rather than adding blanket disables here. The tests
+# have their own file, tests/.shellcheckrc.
 
-# SC1090: the config file is sourced from a path computed at runtime
-# ($CONFIG_FILE / renamed configs), which ShellCheck cannot resolve
-# statically. This is by design, so the "can't follow non-constant source"
-# warning is suppressed globally. Variables set by the config are validated
-# at runtime in validate_config().
-disable=SC1090
+# SC1090, SC1091: the config file is sourced from a path computed at runtime
+# ($CONFIG_FILE / renamed configs), and /etc/os-release belongs to the system;
+# ShellCheck cannot read either. Variables set by the config are validated at
+# runtime in validate_config().
+disable=SC1090,SC1091
+
+# SC2016: single quotes around text with a $ in it are deliberate: it is code for
+# another program (a remote shell, awk, sed, expect or Node.js), which expands it.
+disable=SC2016
+
+# SC2029: what is sent over ssh is put together here on purpose, from values that
+# were checked first.
+disable=SC2029

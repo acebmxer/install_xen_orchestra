@@ -47,7 +47,7 @@ setup() {
     local import="${TEST_DIR}/import"
     git clone -q "${REMOTE}" "${import}"
     (
-        cd "${import}"
+        cd "${import}" || exit 1
         git remote add src "${SOURCE}"
         git fetch -q src split-foo split-bar
         for branch in dev main; do
@@ -66,7 +66,7 @@ setup() {
     rm -rf "${import}"
 
     git -C "${SOURCE}" branch -D split-foo split-bar >/dev/null
-    cd "${SOURCE}"
+    cd "${SOURCE}" || return 1
     git checkout -q dev
 }
 

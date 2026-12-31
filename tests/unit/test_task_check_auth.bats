@@ -105,12 +105,14 @@ PY
     HTTP_PORT="$HTTPS_PORT"
     unset XO_API_TOKEN XO_TASK_CHECK_TOKEN
     XO_TASK_CHECK_USER='ad"min'
+    # shellcheck disable=SC1003 # the password ends in a backslash
     XO_TASK_CHECK_PASS='pa\ss\nwo"rd\'
 
     run check_active_xo_tasks
     kill "$server_pid" 2>/dev/null || true
 
     [ "$status" -eq 0 ]
+    # shellcheck disable=SC1003 # as above
     [ "$(cat "${dir}/seen")" = 'ad"min:pa\ss\nwo"rd\' ]
     rm -rf "$dir"
 }

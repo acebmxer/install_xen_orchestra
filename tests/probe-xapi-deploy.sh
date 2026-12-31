@@ -566,17 +566,14 @@ VDI_B="$SCRATCH_VDI"
 if [[ -z "$VDI_B" ]]; then
     fail "B: could not create a scratch VDI"
 else
-    ERR_B=$(dom0 "xe vdi-import uuid=${VDI_B} filename=/dev/stdin format=raw" <"$LOCAL_PAYLOAD" 2>&1 >/dev/null)
-    if [[ $? -ne 0 ]]; then
+    if ! ERR_B=$(dom0 "xe vdi-import uuid=${VDI_B} filename=/dev/stdin format=raw" <"$LOCAL_PAYLOAD" 2>&1 >/dev/null); then
         fail "B: xe vdi-import over SSH stdin"
         [[ -n "$ERR_B" ]] && detail "error: $(head -3 <<<"$ERR_B" | tr '\n' ' ')"
+    elif verify_vdi "$VDI_B" "$PAYLOAD_MD5"; then
+        pass "B: xe vdi-import over SSH stdin"
+        WORKING_TRANSPORTS+=("B: xe vdi-import over SSH stdin")
     else
-        verify_vdi "$VDI_B" "$PAYLOAD_MD5" \
-            && {
-                pass "B: xe vdi-import over SSH stdin"
-                WORKING_TRANSPORTS+=("B: xe vdi-import over SSH stdin")
-            } \
-            || fail "B: transfer succeeded but the data does not match"
+        fail "B: transfer succeeded but the data does not match"
     fi
 fi
 

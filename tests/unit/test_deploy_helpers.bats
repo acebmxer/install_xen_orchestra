@@ -246,7 +246,7 @@ _deploy_drive_fixture() {
 
     local user_data="${DEPLOY_WORKDIR}/cidata/user-data"
     grep -q "lock_passwd: true" "$user_data"
-    ! grep -q "hashed_passwd" "$user_data"
+    ! grep -q "hashed_passwd" "$user_data" || false
     grep -q "ssh_pwauth: false" "$user_data"
 }
 
@@ -286,7 +286,7 @@ _deploy_drive_fixture() {
     local user_data="${DEPLOY_WORKDIR}/cidata/user-data"
     grep -q 'git, clone, "https://example.invalid/repo.git", "/home/xo/install_xen_orchestra"' "$user_data"
     grep -q 'chown, -R, "xo:xo", "/home/xo/install_xen_orchestra"' "$user_data"
-    ! grep -q "/opt/install_xen_orchestra" "$user_data"
+    ! grep -q "/opt/install_xen_orchestra" "$user_data" || false
 }
 
 @test "the guest is patched on first boot and keeps itself patched" {
@@ -420,7 +420,7 @@ _import_stub() {
     # Recognised by the resuming download itself (-C -), not by a progress
     # flag: the bar is drawn locally now, so curl on the host has none.
     grep -q -- "-C -" "$CMDLOG"
-    ! grep -q -- "bash -s --" "$CMDLOG"
+    ! grep -q -- "bash -s --" "$CMDLOG" || false
 }
 
 @test "streaming is used only when there is no room to stage" {
@@ -441,7 +441,7 @@ _import_stub() {
 
     # Retrying by streaming after the download already exhausted its retries
     # just spends minutes reaching the same failure.
-    ! grep -q -- "bash -s --" "$CMDLOG"
+    ! grep -q -- "bash -s --" "$CMDLOG" || false
 }
 
 # --- deploy_stream_script -------------------------------------------------
@@ -533,7 +533,7 @@ STUB
     [[ "$output" == *"truncated"* ]]
 
     # It must not have attempted the import with a short file.
-    ! grep -q "import_raw_vdi" "$CMDLOG"
+    ! grep -q "import_raw_vdi" "$CMDLOG" || false
 }
 
 @test "a staged download matching the advertised size is imported" {
@@ -726,7 +726,7 @@ _seed_keys() {
     [ "$status" -eq 0 ]
 
     [ "$(wc -l <"$(_auth_keys)")" -eq 2 ]
-    ! grep -q "AAAADEPLOY" "$(_auth_keys)"
+    ! grep -q "AAAADEPLOY" "$(_auth_keys)" || false
     grep -q "operator@laptop" "$(_auth_keys)"
     grep -q "someone@else" "$(_auth_keys)"
 }
@@ -871,19 +871,19 @@ _seed_keys() {
     is_ipv4 0.0.0.0
     is_ipv4 255.255.255.255
 
-    ! is_ipv4 999.999.999.999
-    ! is_ipv4 192.168.1.256
-    ! is_ipv4 192.168.1
-    ! is_ipv4 192.168.1.1.1
-    ! is_ipv4 ""
-    ! is_ipv4 "not-an-ip"
+    ! is_ipv4 999.999.999.999 || false
+    ! is_ipv4 192.168.1.256 || false
+    ! is_ipv4 192.168.1 || false
+    ! is_ipv4 192.168.1.1.1 || false
+    ! is_ipv4 "" || false
+    ! is_ipv4 "not-an-ip" || false
 }
 
 # Leading zeros must not be read as octal: 010 is 10, not 8, and 08 is not an
 # error.
 @test "is_ipv4 treats zero-padded octets as decimal" {
     is_ipv4 010.008.001.050
-    ! is_ipv4 010.008.001.300
+    ! is_ipv4 010.008.001.300 || false
 }
 
 @test "is_port enforces the full 1-65535 range" {
@@ -891,12 +891,12 @@ _seed_keys() {
     is_port 80
     is_port 65535
 
-    ! is_port 0
-    ! is_port 70000
-    ! is_port 65536
-    ! is_port -1
-    ! is_port ""
-    ! is_port abc
+    ! is_port 0 || false
+    ! is_port 70000 || false
+    ! is_port 65536 || false
+    ! is_port -1 || false
+    ! is_port "" || false
+    ! is_port abc || false
 }
 
 # --- xml_escape -----------------------------------------------------------
@@ -990,10 +990,10 @@ _seed_keys() {
     is_safe_url "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.raw"
     is_safe_url "http://mirror.local/img.raw?token=abc&v=1"
 
-    ! is_safe_url "https://host/img.raw'; rm -rf /; echo '"
-    ! is_safe_url "https://host/img raw"
-    ! is_safe_url "file:///etc/passwd"
-    ! is_safe_url ""
+    ! is_safe_url "https://host/img.raw'; rm -rf /; echo '" || false
+    ! is_safe_url "https://host/img raw" || false
+    ! is_safe_url "file:///etc/passwd" || false
+    ! is_safe_url "" || false
 }
 
 # --- security regressions -------------------------------------------------
@@ -1365,7 +1365,7 @@ _run_proxy_helper_capture() {
     exec 9>&-
 
     [ -s "${TMPDIR_TEST}/xtrace" ]
-    ! grep -q "SECRETHASHVALUE" "${TMPDIR_TEST}/xtrace"
+    ! grep -q "SECRETHASHVALUE" "${TMPDIR_TEST}/xtrace" || false
 }
 
 # A grep that fails for a real reason (no space for the temp file) used to be
@@ -1470,7 +1470,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
     [ "$status" -eq 1 ]
     [[ "$output" == *"does not match"* ]]
     # Nothing may reach the disk.
-    ! grep -q "import_raw_vdi" "$CMDLOG"
+    ! grep -q "import_raw_vdi" "$CMDLOG" || false
 }
 
 @test "an image matching the published checksum is imported" {
@@ -1522,7 +1522,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
     run deploy_import_vdi_staged "vdi-1" "https://example.invalid/img.raw"
 
     [ "$status" -eq 1 ]
-    ! grep -q "import_raw_vdi" "$CMDLOG"
+    ! grep -q "import_raw_vdi" "$CMDLOG" || false
 }
 
 @test "a pinned digest overrides the origin's own SHA512SUMS" {
@@ -1537,7 +1537,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"does not match"* ]]
-    ! grep -q "import_raw_vdi" "$CMDLOG"
+    ! grep -q "import_raw_vdi" "$CMDLOG" || false
 }
 
 # Streaming feeds the origin straight into the VDI, so there is no file to
@@ -1552,7 +1552,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"cannot be verified"* ]]
-    ! grep -q -- "bash -s --" "$CMDLOG"
+    ! grep -q -- "bash -s --" "$CMDLOG" || false
 }
 
 # ...but with no pin, a host short on scratch space still streams as before.

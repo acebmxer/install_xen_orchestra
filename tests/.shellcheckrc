@@ -1,0 +1,15 @@
+# ShellCheck configuration for the tests (ShellCheck reads the nearest file, so
+# what applies from ../.shellcheckrc is repeated).
+
+# SC1090, SC1091, SC2016, SC2029: as in ../.shellcheckrc.
+disable=SC1090,SC1091,SC2016,SC2029
+
+# SC2034, SC2329: the tests set variables and replace functions that the script
+# they source reads and calls.
+disable=SC2034,SC2329
+
+# SC2030, SC2031: every bats test runs in a subshell, so nothing is shared.
+disable=SC2030,SC2031
+
+# SC2218: a command that a test replaces further down is the real one until then.
+disable=SC2218

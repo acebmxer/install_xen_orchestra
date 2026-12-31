@@ -10,6 +10,13 @@ This installer builds Xen Orchestra from source and tracks the official
 
 ## [Unreleased]
 
+### Fixed
+
+- **Some checks could miss what they were looking for.** When a command printed a lot,
+  such as the package list on Rocky and Alma while looking for Redis, the check could stop
+  reading early, count that as a failure and take the other path. Those checks now read the
+  whole answer first.
+
 ## [0.10.3] - 2026-12-22
 
 ### Added

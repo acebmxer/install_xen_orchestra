@@ -90,7 +90,7 @@ teardown() {
 
 @test "a placeholder is identified by its prep function, a real row is not" {
     tpl_is_placeholder "x|X|x|https://e/x.qcow2|u|-"
-    ! tpl_is_placeholder "x|X|x|https://e/x.raw|u|tpl_prep_debian"
+    ! tpl_is_placeholder "x|X|x|https://e/x.raw|u|tpl_prep_debian" || false
 }
 
 @test "every placeholder URL is https and carries a published image" {
@@ -637,7 +637,7 @@ teardown() {
     local row
     row=$(tpl_row_for_key alpine324)
     [ -n "$row" ]
-    ! tpl_is_placeholder "$row"
+    ! tpl_is_placeholder "$row" || false
     [ "$(tpl_field "$row" 6)" = "tpl_prep_alpine" ]
     # From the image's /etc/cloud/cloud.cfg, system_info.default_user.name.
     [ "$(tpl_field "$row" 5)" = "alpine" ]
@@ -1113,7 +1113,7 @@ teardown() {
     local osv="Debian GNU/Linux 13 (trixie); uname: 6.12.107+deb13-cloud-amd64"
     local seen=""
     [[ "$osv" =~ [A-Za-z] ]]
-    ! [[ -z "$osv" && ! "${seen:-}" =~ [0-9]+\.[0-9]+ ]]
+    ! [[ -z "$osv" && ! "${seen:-}" =~ [0-9]+\.[0-9]+ ]] || false
 }
 
 @test "a VM whose agent never ran fails the build" {
@@ -1124,7 +1124,7 @@ teardown() {
 @test "an agent version caught during the boot still passes on its own" {
     # Corroboration when os-version is somehow unavailable.
     local osv="" seen="7.30.0-18"
-    ! [[ -z "$osv" && ! "${seen:-}" =~ [0-9]+\.[0-9]+ ]]
+    ! [[ -z "$osv" && ! "${seen:-}" =~ [0-9]+\.[0-9]+ ]] || false
 }
 
 @test "xe reporting no guest metrics is not mistaken for a distro name" {
@@ -1784,11 +1784,11 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
 }
 
 @test "a .raw is imported without conversion" {
-    ! deploy_needs_conversion "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.raw"
+    ! deploy_needs_conversion "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.raw" || false
 }
 
 @test "a query string does not make a raw image look convertible" {
-    ! deploy_needs_conversion "https://example.invalid/image.raw?token=abc"
+    ! deploy_needs_conversion "https://example.invalid/image.raw?token=abc" || false
 }
 
 @test "an unknown extension is converted rather than assumed raw" {
@@ -1908,7 +1908,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # both the ISO path and the apt fallback in that script work there.
     local row
     row=$(tpl_row_for_key ubuntu2404)
-    ! tpl_is_placeholder "$row"
+    ! tpl_is_placeholder "$row" || false
     [ "$(tpl_field "$row" 6)" = "tpl_prep_debian" ]
     [ "$(tpl_field "$row" 5)" = "ubuntu" ]
 }
@@ -2019,7 +2019,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
             cursor=$i; break
         fi
     done
-    ! tpl_is_placeholder "${TPL_CATALOG[$cursor]}"
+    ! tpl_is_placeholder "${TPL_CATALOG[$cursor]}" || false
 
     # And it is the *first* such row -- everything before it, if anything, is
     # a placeholder that was correctly skipped.
@@ -2037,7 +2037,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
         fi
     done
     next=$(tpl_next_selectable "$start" 1 "$count")
-    ! tpl_is_placeholder "${TPL_CATALOG[$next]}"
+    ! tpl_is_placeholder "${TPL_CATALOG[$next]}" || false
     [ "$next" -ne "$start" ]
 }
 
@@ -2052,7 +2052,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # Wrapping upward from the first buildable row lands on the last selectable
     # row, crossing any placeholders at the end of the catalogue on the way.
     prev=$(tpl_next_selectable "$start" -1 "$count")
-    ! tpl_is_placeholder "${TPL_CATALOG[$prev]}"
+    ! tpl_is_placeholder "${TPL_CATALOG[$prev]}" || false
 }
 
 @test "every position the cursor can reach is selectable" {
@@ -2238,7 +2238,7 @@ PAIRS
 
     tpl_build_prep_drive "$(tpl_row_for_key ubuntu2404)"
     grep -q 'name: ubuntu' "${DEPLOY_WORKDIR}/tpl-cidata/user-data"
-    ! grep -q 'name: debian' "${DEPLOY_WORKDIR}/tpl-cidata/user-data"
+    ! grep -q 'name: debian' "${DEPLOY_WORKDIR}/tpl-cidata/user-data" || false
 }
 
 @test "building a prep drive twice in a row succeeds both times" {
@@ -2836,8 +2836,8 @@ print("ok")
     # not find the template" got reported for one the API had just returned.
     tpl_is_xo_id "751d40fa-60b5-82cf-e735-6ed42d0e03f8-552bce37-51b2-445d-84f2-5f33fa112d7e"
     tpl_is_xo_id "067cf6c5-62f6-472c-b29d-4fd44bcefc4d"
-    ! tpl_is_xo_id "not-an-id"
-    ! tpl_is_xo_id ""
+    ! tpl_is_xo_id "not-an-id" || false
+    ! tpl_is_xo_id "" || false
 }
 
 @test "xo-cli gets the token from a private settings file, not its command line" {
