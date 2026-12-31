@@ -85,11 +85,11 @@ _log() {
     # Choose ANSI colour based on level
     local colour
     case "$level" in
-        INFO)    colour="$BLUE" ;;
+        INFO) colour="$BLUE" ;;
         SUCCESS) colour="$GREEN" ;;
         WARNING) colour="$YELLOW" ;;
-        ERROR)   colour="$RED" ;;
-        *)       colour="$NC" ;;
+        ERROR) colour="$RED" ;;
+        *) colour="$NC" ;;
     esac
 
     # Human-readable output to stdout
@@ -102,9 +102,9 @@ _log() {
             local json_msg="${msg//\\/\\\\}"
             json_msg="${json_msg//\"/\\\"}"
             printf '{"ts":"%s","level":"%s","msg":"%s"}\n' \
-                "$ts" "$level" "$json_msg" >> "$LOG_FILE"
+                "$ts" "$level" "$json_msg" >>"$LOG_FILE"
         else
-            printf '[%s] [%s] %s\n' "$ts" "$level" "$msg" >> "$LOG_FILE"
+            printf '[%s] [%s] %s\n' "$ts" "$level" "$msg" >>"$LOG_FILE"
         fi
     fi
 }
@@ -398,10 +398,12 @@ prompt_yes_no() {
     local reply
     while true; do
         echo -n "${message} [y/n]: "
-        read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
+        read -t 300 -r reply </dev/tty || {
+            log_error "Input timeout"; exit 1
+        }
         case "$reply" in
-            [Yy]|[Yy][Ee][Ss]) return 0 ;;
-            [Nn]|[Nn][Oo])     return 1 ;;
+            [Yy] | [Yy][Ee][Ss]) return 0 ;;
+            [Nn] | [Nn][Oo]) return 1 ;;
             *) log_warning "Please answer 'y' or 'n'." ;;
         esac
     done
@@ -527,8 +529,8 @@ self_update_script() {
     # Stash any local changes (tracked + untracked) so they don't block the pull.
     # This protects user config files (e.g. xo-config.cfg) from being overwritten.
     local did_stash=false
-    if ! git -C "$SCRIPT_DIR" diff --quiet 2>/dev/null || \
-       [[ -n "$(git -C "$SCRIPT_DIR" ls-files --others --exclude-standard 2>/dev/null)" ]]; then
+    if ! git -C "$SCRIPT_DIR" diff --quiet 2>/dev/null \
+        || [[ -n "$(git -C "$SCRIPT_DIR" ls-files --others --exclude-standard 2>/dev/null)" ]]; then
         if git -C "$SCRIPT_DIR" stash push --include-untracked -m "self-update auto-stash" 2>/dev/null; then
             did_stash=true
         fi
@@ -566,8 +568,7 @@ self_update_script() {
         git -C "$SCRIPT_DIR" checkout "$current_branch" 2>/dev/null
         git -C "$SCRIPT_DIR" reset --hard "origin/${current_branch}" 2>/dev/null
         git -C "$SCRIPT_DIR" clean -fd 2>/dev/null
-        if [[ "$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null)" != \
-              "$(git -C "$SCRIPT_DIR" rev-parse "origin/${current_branch}" 2>/dev/null)" ]]; then
+        if [[ "$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null)" != "$(git -C "$SCRIPT_DIR" rev-parse "origin/${current_branch}" 2>/dev/null)" ]]; then
             log_warning "Unable to auto-resolve. Continuing with current version."
             return 0
         fi
@@ -711,13 +712,13 @@ check_cert_expiry() {
     [[ -n "$end_date" ]] || return 0
     end_epoch=$(date -d "$end_date" +%s 2>/dev/null) || return 0
     now_epoch=$(date +%s)
-    days_left=$(( (end_epoch - now_epoch) / 86400 ))
+    days_left=$(((end_epoch - now_epoch) / 86400))
 
-    if (( days_left < 0 )); then
-        log_warning "TLS certificate (${cert_file}) expired $(( -days_left )) day(s) ago."
+    if ((days_left < 0)); then
+        log_warning "TLS certificate (${cert_file}) expired $((-days_left)) day(s) ago."
         log_warning "  Browsers and API clients will reject it outright. Regenerate: delete"
         log_warning "  the files in ${SSL_CERT_DIR} and run --reconfigure."
-    elif (( days_left < 30 )); then
+    elif ((days_left < 30)); then
         log_warning "TLS certificate (${cert_file}) expires in ${days_left} day(s)."
         log_warning "  Regenerate before then: delete the files in ${SSL_CERT_DIR} and run --reconfigure."
     fi
@@ -804,7 +805,7 @@ validate_config() {
 
     # Validate TEMPLATE_BUILD_METHOD
     case "${TEMPLATE_BUILD_METHOD:-auto}" in
-        auto|api|ssh) ;;
+        auto | api | ssh) ;;
         *) errors+=("TEMPLATE_BUILD_METHOD must be auto, api or ssh, got: ${TEMPLATE_BUILD_METHOD:-}") ;;
     esac
 
@@ -883,7 +884,7 @@ migrate_config() {
                 echo "# Set this when XO is behind a reverse proxy or reached via a domain name."
                 echo "# Example: PUBLIC_URL=https://xo.example.com"
                 echo "# PUBLIC_URL="
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         if ! grep -q '^[[:space:]]*ENCRYPT_REDIS_CREDENTIALS=' "$cfg_file" 2>/dev/null; then
             {
@@ -904,7 +905,7 @@ migrate_config() {
                 echo "# XO config export as your recovery artifact. See the README and"
                 echo "# https://docs.xen-orchestra.com/credential-encryption"
                 echo "ENCRYPT_REDIS_CREDENTIALS=false"
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         CONFIG_VERSION=2
     fi
@@ -923,7 +924,7 @@ migrate_config() {
                 echo "# finding. Existing certificates are never regenerated — delete the"
                 echo "# files in SSL_CERT_DIR and run --reconfigure to reissue."
                 echo "SSL_CERT_DAYS=825"
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         CONFIG_VERSION=3
     fi
@@ -947,7 +948,7 @@ migrate_config() {
                 echo "#   ssh   Use SSH only; never contact the API. This is how"
                 echo "#         template building worked before this option existed."
                 echo "#TEMPLATE_BUILD_METHOD=auto"
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         if ! grep -q '^[[:space:]]*XO_URL=' "$cfg_file" 2>/dev/null; then
             {
@@ -957,7 +958,7 @@ migrate_config() {
                 echo "# HTTPS_PORT are used, which is right for a --deploy install."
                 echo "# Example: XO_URL=https://xo.example.com"
                 echo "#XO_URL="
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         if ! grep -q '^[[:space:]]*XO_API_TOKEN=' "$cfg_file" 2>/dev/null; then
             {
@@ -967,7 +968,7 @@ migrate_config() {
                 echo "# XO_TASK_CHECK_TOKEN, which is still read when this is unset -- so"
                 echo "# if you already have a token above, nothing here needs filling in."
                 echo "#XO_API_TOKEN="
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         CONFIG_VERSION=4
     fi
@@ -995,7 +996,7 @@ migrate_config() {
                 echo "# successful run. Kept below XO's own Health-view \"too many"
                 echo "# snapshots\" threshold (>5) by default."
                 echo "SNAPSHOT_KEEP=3"
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         if ! grep -q '^[[:space:]]*SNAPSHOT_RETENTION_DAYS=' "$cfg_file" 2>/dev/null; then
             {
@@ -1004,7 +1005,7 @@ migrate_config() {
                 echo "# this many days, regardless of SNAPSHOT_KEEP. Kept below XO's own"
                 echo "# Health-view \"old snapshot\" threshold (30 days) by default."
                 echo "SNAPSHOT_RETENTION_DAYS=14"
-            } >> "$cfg_file"
+            } >>"$cfg_file"
         fi
         CONFIG_VERSION=5
     fi
@@ -1017,7 +1018,7 @@ migrate_config() {
             echo ""
             echo "# Config schema version — do not modify manually"
             echo "CONFIG_VERSION=${LATEST_CONFIG_VERSION}"
-        } >> "$cfg_file"
+        } >>"$cfg_file"
     fi
     CONFIG_VERSION=$LATEST_CONFIG_VERSION
 
@@ -1036,27 +1037,27 @@ migrate_config() {
 # side: --build-templates and --deploy run from wherever the operator sits,
 # which is as likely to be Arch, CachyOS or openSUSE as Debian.
 detect_package_manager_soft() {
-    if command -v apt-get &> /dev/null; then
+    if command -v apt-get &>/dev/null; then
         PKG_MANAGER="apt"
         PKG_INSTALL="sudo apt-get install -y"
         PKG_UPDATE="sudo apt-get update"
-    elif command -v dnf &> /dev/null; then
+    elif command -v dnf &>/dev/null; then
         PKG_MANAGER="dnf"
         PKG_INSTALL="sudo dnf install -y"
         PKG_UPDATE="sudo dnf makecache"
-    elif command -v yum &> /dev/null; then
+    elif command -v yum &>/dev/null; then
         PKG_MANAGER="yum"
         PKG_INSTALL="sudo yum install -y"
         PKG_UPDATE="sudo yum makecache"
-    elif command -v pacman &> /dev/null; then
+    elif command -v pacman &>/dev/null; then
         PKG_MANAGER="pacman"
         PKG_INSTALL="sudo pacman -S --needed --noconfirm"
         PKG_UPDATE="sudo pacman -Sy"
-    elif command -v zypper &> /dev/null; then
+    elif command -v zypper &>/dev/null; then
         PKG_MANAGER="zypper"
         PKG_INSTALL="sudo zypper --non-interactive install"
         PKG_UPDATE="sudo zypper --non-interactive refresh"
-    elif command -v apk &> /dev/null; then
+    elif command -v apk &>/dev/null; then
         PKG_MANAGER="apk"
         PKG_INSTALL="sudo apk add"
         PKG_UPDATE="sudo apk update"
@@ -1153,12 +1154,12 @@ check_eol_distro() {
     today="$(date +%Y%m%d 2>/dev/null || echo 00000000)"
 
     for row in "${XO_EOL_DISTROS[@]}"; do
-        IFS='|' read -r id major display eol removal advice <<< "$row"
+        IFS='|' read -r id major display eol removal advice <<<"$row"
         [[ "$OS_ID" == "$id" && "${OS_VERSION_ID%%.*}" == "$major" ]] || continue
 
         stamp="${removal//-/}"
 
-        if (( 10#$today < 10#$stamp )); then
+        if ((10#$today < 10#$stamp)); then
             log_warning "=============================================="
             log_warning "${display} reaches end-of-life on ${eol}"
             log_warning "and will no longer receive security updates."
@@ -1282,10 +1283,10 @@ version_satisfies() {
     local REQUIRED=$2
 
     local INST_MAJOR INST_MINOR INST_PATCH
-    IFS='.' read -r INST_MAJOR INST_MINOR INST_PATCH <<< "$INSTALLED"
+    IFS='.' read -r INST_MAJOR INST_MINOR INST_PATCH <<<"$INSTALLED"
 
     local REQ_MAJOR REQ_MINOR REQ_PATCH
-    IFS='.' read -r REQ_MAJOR REQ_MINOR REQ_PATCH <<< "$REQUIRED"
+    IFS='.' read -r REQ_MAJOR REQ_MINOR REQ_PATCH <<<"$REQUIRED"
 
     # Major must match
     [[ "$INST_MAJOR" -ne "$REQ_MAJOR" ]] && return 1
@@ -1322,7 +1323,7 @@ verify_nodejs_checksum() {
 
     # Lines are "<digest>  <name>", coreutils sha256sum format.
     local want
-    want=$(awk -v f="$filename" '$2 == f { print $1; exit }' <<< "$sums")
+    want=$(awk -v f="$filename" '$2 == f { print $1; exit }' <<<"$sums")
     if [[ ! "$want" =~ ^[a-fA-F0-9]{64}$ ]]; then
         log_warning "  no published SHASUMS256.txt entry for ${filename}; skipping checksum verification."
         return 0
@@ -1354,9 +1355,9 @@ install_nodejs_binary() {
     local ARCH
     ARCH=$(uname -m)
     case "$ARCH" in
-        x86_64)        ARCH="x64" ;;
-        aarch64|arm64) ARCH="arm64" ;;
-        armv7l)        ARCH="armv7l" ;;
+        x86_64) ARCH="x64" ;;
+        aarch64 | arm64) ARCH="arm64" ;;
+        armv7l) ARCH="armv7l" ;;
         *)
             log_warning "Unsupported architecture for direct download: $ARCH"
             return 1
@@ -1365,7 +1366,7 @@ install_nodejs_binary() {
 
     # Normalise version: 22.3 -> 22.3.0
     local VER_PARTS
-    IFS='.' read -ra VER_PARTS <<< "$VERSION"
+    IFS='.' read -ra VER_PARTS <<<"$VERSION"
     local FULL_VERSION="${VER_PARTS[0]}.${VER_PARTS[1]:-0}.${VER_PARTS[2]:-0}"
 
     local FILENAME="node-v${FULL_VERSION}-linux-${ARCH}.tar.xz"
@@ -1715,7 +1716,7 @@ flush_redis_tokens() {
         if command -v jq >/dev/null 2>&1; then
             if ! printf '%s' "$raw" | jq empty 2>/dev/null; then
                 log_warning "  Token key ${key} is not valid JSON (may be encrypted) — preserving"
-                (( kept++ )) || true
+                ((kept++)) || true
                 continue
             fi
         fi
@@ -1737,15 +1738,15 @@ flush_redis_tokens() {
         if [[ -n "$client_id" ]]; then
             redis-cli DEL "$key" >/dev/null 2>&1
             log_info "  Flushed browser session token (client_id ${client_id})"
-            (( deleted++ )) || true
+            ((deleted++)) || true
         else
             log_info "  Preserving API token (\"${description:-no description}\")"
-            (( kept++ )) || true
+            ((kept++)) || true
         fi
     done
 
     [[ $deleted -gt 0 ]] && log_info "Flushed ${deleted} session token(s) — users will need to log in again" || true
-    [[ $kept -gt 0 ]]    && log_info "Preserved ${kept} API token(s) — third-party integrations unaffected" || true
+    [[ $kept -gt 0 ]] && log_info "Preserved ${kept} API token(s) — third-party integrations unaffected" || true
     [[ $deleted -eq 0 && $kept -eq 0 ]] && log_info "No session tokens to flush" || true
 }
 
@@ -1807,7 +1808,7 @@ check_orphaned_tokens() {
             [[ -z "$token_uid" ]] && continue
             if [[ -z "${valid_users[$token_uid]:-}" ]]; then
                 log_warning "  Orphaned token ${key} references missing user ${token_uid}"
-                (( orphans++ )) || true
+                ((orphans++)) || true
             fi
         done
     fi
@@ -1875,14 +1876,14 @@ purge_redis_data() {
     local dir
     for dir in "$@"; do
         if sudo test -d "$dir"; then
-            run_cmd sudo find "$dir" -mindepth 1 -delete || \
-                log_warning "Could not remove everything in ${dir}"
+            run_cmd sudo find "$dir" -mindepth 1 -delete \
+                || log_warning "Could not remove everything in ${dir}"
         fi
     done
 
     if [[ -n "$redis_svc" ]]; then
-        run_cmd sudo systemctl start "$redis_svc" 2>/dev/null || \
-            log_warning "${redis_svc} did not start again; check: sudo systemctl status ${redis_svc}"
+        run_cmd sudo systemctl start "$redis_svc" 2>/dev/null \
+            || log_warning "${redis_svc} did not start again; check: sudo systemctl status ${redis_svc}"
     fi
 }
 
@@ -1960,13 +1961,13 @@ clone_repository() {
 ensure_swap_space() {
     local MIN_SWAP_MB=2048
     local SWAP_FILE="/swapfile"
-    
+
     # Check current swap
     local CURRENT_SWAP
     # Fall back to 0 if free/awk is unavailable (e.g. minimal images without
     # procps-ng) so a missing command can't abort the script under `set -e`.
     CURRENT_SWAP=$(free -m | awk '/^Swap:/ {print $2}') || CURRENT_SWAP=0
-    
+
     # free -m reports slightly less than the file size (mkswap header + MB
     # rounding): a 2048MB swap file shows as 2047MB. Tolerate a small shortfall
     # so the swap file isn't deleted and recreated on every run.
@@ -1974,9 +1975,9 @@ ensure_swap_space() {
         log_info "Sufficient swap space available: ${CURRENT_SWAP}MB"
         return 0
     fi
-    
+
     log_warning "Insufficient swap space (${CURRENT_SWAP}MB). Creating ${MIN_SWAP_MB}MB swap file..."
-    
+
     # Check if swap file already exists
     if [[ -f "$SWAP_FILE" ]]; then
         log_info "Removing existing swap file..."
@@ -2000,10 +2001,10 @@ ensure_swap_space() {
         if [[ "$DRY_RUN" == "true" ]]; then
             echo "[DRY-RUN] Would append '$SWAP_FILE none swap sw 0 0' to /etc/fstab"
         else
-            echo "$SWAP_FILE none swap sw 0 0" | sudo tee -a /etc/fstab > /dev/null
+            echo "$SWAP_FILE none swap sw 0 0" | sudo tee -a /etc/fstab >/dev/null
         fi
     fi
-    
+
     log_success "Swap space created: ${MIN_SWAP_MB}MB"
 }
 
@@ -2027,14 +2028,14 @@ require_build_memory() {
     local total_kb=""
     total_kb=$(awk '/^MemTotal:/ {print $2}' "$meminfo" 2>/dev/null) || total_kb=""
 
-    if [[ ! "$total_kb" =~ ^[0-9]+$ ]] || (( total_kb == 0 )); then
+    if [[ ! "$total_kb" =~ ^[0-9]+$ ]] || ((total_kb == 0)); then
         log_warning "Could not read this machine's RAM from ${meminfo}; skipping the ${XO_BUILD_MIN_RAM_GB} GB check."
         return 0
     fi
 
     local total_mb=$((total_kb / 1024))
     local floor_mb=$((XO_BUILD_MIN_RAM_GB * 1024 - XO_BUILD_RAM_SLACK_MB))
-    if (( total_mb >= floor_mb )); then
+    if ((total_mb >= floor_mb)); then
         return 0
     fi
 
@@ -2079,7 +2080,7 @@ verify_xo_web_build() {
             [[ -z "$chunk" ]] && continue
             if ! sudo test -f "${web_dist}/${chunk}"; then
                 log_warning "  Missing build artifact in ${web_dist}: ${chunk}"
-                (( missing++ )) || true
+                ((missing++)) || true
             fi
         done < <(sudo grep -o 'assets/[a-zA-Z0-9._-]*\.js' "${web_dist}/index.html" 2>/dev/null | sort -u)
 
@@ -2099,13 +2100,13 @@ verify_xo_web_build() {
     if ! sudo test -f "$xo6_dist/index.html"; then
         log_warning "XO 6 web UI artifact missing: $xo6_dist/index.html"
         log_warning "Browser will fall back to XO 5 UI at /v5 if served."
-        log_info  "Diagnostic — state of $xo6_dist:"
+        log_info "Diagnostic — state of $xo6_dist:"
         if sudo test -d "$xo6_dist"; then
             sudo ls -la "$xo6_dist" 2>&1 | sed 's/^/    /' | while IFS= read -r line; do log_info "$line"; done
         else
             log_info "    (directory does not exist)"
         fi
-        log_info  "Diagnostic — state of $INSTALL_DIR/@xen-orchestra/web:"
+        log_info "Diagnostic — state of $INSTALL_DIR/@xen-orchestra/web:"
         if sudo test -d "$INSTALL_DIR/@xen-orchestra/web"; then
             sudo ls -la "$INSTALL_DIR/@xen-orchestra/web" 2>&1 | sed 's/^/    /' | while IFS= read -r line; do log_info "$line"; done
         else
@@ -2144,7 +2145,7 @@ pin_xo_web_cache_key() {
 # If "clean" is passed, turbo cache will be cleared first
 build_xo() {
     local CLEAN_BUILD="${1:-}"
-    
+
     log_info "Building Xen Orchestra (this may take a while)..."
 
     # Ensure swap space exists to prevent OOM
@@ -2294,7 +2295,7 @@ generate_ssl_certificate() {
     # browsers check -- and the CN takes the short host name.
     CERT_CN="$CERT_FQDN"
     CERT_SAN="DNS:${CERT_FQDN}"
-    if (( ${#CERT_FQDN} > 64 )); then
+    if ((${#CERT_FQDN} > 64)); then
         CERT_CN="${CERT_FQDN%%.*}"
         CERT_SAN="DNS:${CERT_FQDN},DNS:${CERT_CN}"
     fi
@@ -2307,11 +2308,11 @@ generate_ssl_certificate() {
     # validate_config rejects a non-numeric or zero value before this runs; the
     # fallback here only covers a caller that never loaded a config.
     local cert_days="${SSL_CERT_DAYS:-825}"
-    if [[ ! "$cert_days" =~ ^[0-9]+$ ]] || (( cert_days < 1 )); then
+    if [[ ! "$cert_days" =~ ^[0-9]+$ ]] || ((cert_days < 1)); then
         log_warning "SSL_CERT_DAYS='${cert_days}' is not a positive number; using 825."
         cert_days=825
     fi
-    if (( cert_days > 825 )); then
+    if ((cert_days > 825)); then
         log_warning "SSL_CERT_DAYS=${cert_days} exceeds the 825-day maximum most policies"
         log_warning "allow for a TLS certificate. Continuing because you asked for it."
     fi
@@ -2400,41 +2401,41 @@ configure_xo() {
     if [[ "$DRY_RUN" == "true" ]]; then
         echo "[DRY-RUN] Would write $XO_CONFIG_FILE"
     else
-    sudo tee "$XO_CONFIG_FILE" > /dev/null << EOF
+        sudo tee "$XO_CONFIG_FILE" >/dev/null <<EOF
 # Xen Orchestra Server Configuration
 # Generated by install script
 
 # Embedded HTTP server settings
 [http]
 $(if [[ -n "$PUBLIC_URL" ]]; then
-echo "# Public URL advertised to external entities (e.g. XO Lite)"
-echo "publicUrl = '$PUBLIC_URL'"
-else
-echo "# Public URL advertised to external entities (e.g. XO Lite). Set this if"
-echo "# the host IP is not reachable as-is (reverse proxy, domain name, etc.)."
-echo "#publicUrl = 'https://xo.example.com'"
-fi)
+            echo "# Public URL advertised to external entities (e.g. XO Lite)"
+            echo "publicUrl = '$PUBLIC_URL'"
+        else
+            echo "# Public URL advertised to external entities (e.g. XO Lite). Set this if"
+            echo "# the host IP is not reachable as-is (reverse proxy, domain name, etc.)."
+            echo "#publicUrl = 'https://xo.example.com'"
+        fi)
 $(if [[ "$REDIRECT_TO_HTTPS" == "true" ]]; then
-echo "# Redirect all HTTP traffic to HTTPS"
-echo "redirectToHttps = true"
-fi)
+            echo "# Redirect all HTTP traffic to HTTPS"
+            echo "redirectToHttps = true"
+        fi)
 $(if [[ "$REVERSE_PROXY_TRUST" != "false" ]]; then
-if [[ "$REVERSE_PROXY_TRUST" == "true" ]]; then
-  echo "# Trust X-Forwarded-* headers from any reverse proxy"
-  echo "useForwardedHeaders = true"
-else
-  echo "# Trust X-Forwarded-* headers only from these proxy IP addresses."
-  echo "# 'loopback' must stay: XO's internal proxies (e.g. /v5/api) forward to"
-  echo "# xo-server through localhost and rely on it to pass the client IP on."
-  echo "useForwardedHeaders = ["
-  echo "  'loopback',"
-  for ip in $REVERSE_PROXY_TRUST; do
-    [[ "$ip" == "loopback" ]] && continue
-    echo "  '$ip',"
-  done
-  echo "]"
-fi
-fi)
+            if [[ "$REVERSE_PROXY_TRUST" == "true" ]]; then
+                echo "# Trust X-Forwarded-* headers from any reverse proxy"
+                echo "useForwardedHeaders = true"
+            else
+                echo "# Trust X-Forwarded-* headers only from these proxy IP addresses."
+                echo "# 'loopback' must stay: XO's internal proxies (e.g. /v5/api) forward to"
+                echo "# xo-server through localhost and rely on it to pass the client IP on."
+                echo "useForwardedHeaders = ["
+                echo "  'loopback',"
+                for ip in $REVERSE_PROXY_TRUST; do
+                    [[ "$ip" == "loopback" ]] && continue
+                    echo "  '$ip',"
+                done
+                echo "]"
+            fi
+        fi)
 # HTTP listener
 [[http.listen]]
 hostname = '${BIND_ADDRESS}'
@@ -2449,34 +2450,34 @@ key = "${SSL_CERT_DIR}/${SSL_KEY_FILE}"
 
 [redis]
 $(if [[ -n "$REDIS_URI" ]]; then
-echo "# Redis connection"
-echo "uri = '$REDIS_URI'"
-elif [[ -n "$REDIS_SOCKET" ]]; then
-echo "# Redis connection via Unix socket"
-echo "socket = '$REDIS_SOCKET'"
-fi)
+            echo "# Redis connection"
+            echo "uri = '$REDIS_URI'"
+        elif [[ -n "$REDIS_SOCKET" ]]; then
+            echo "# Redis connection via Unix socket"
+            echo "socket = '$REDIS_SOCKET'"
+        fi)
 $(if [[ "$ENCRYPT_REDIS_CREDENTIALS" == "true" ]]; then
-echo "# Encrypt credentials stored in Redis at rest (AES-256-GCM)."
-echo "# NOTE: requires XO to run as a VM on a XenServer/XCP-ng host with"
-echo "# xenstore-read/xenstore-write access — it does NOT work on bare metal"
-echo "# or non-XCP-ng hypervisors. Set ENCRYPT_REDIS_CREDENTIALS=false to disable."
-echo "#"
-echo "# WARNING: the encryption key is split between XenStore"
-echo "# (vm-data/xo-encryption-key) and /var/lib/xo-server/data/xo-encryption-key."
-echo "# If either half is lost while this is enabled, DO NOT restart xo-server:"
-echo "# it will regenerate both halves and the existing records become"
-echo "# permanently undecryptable. Keep a passphrase-protected XO config export"
-echo "# off this VM. Ref: https://docs.xen-orchestra.com/credential-encryption"
-echo "encryptCredentialDatabase = true"
-fi)
+            echo "# Encrypt credentials stored in Redis at rest (AES-256-GCM)."
+            echo "# NOTE: requires XO to run as a VM on a XenServer/XCP-ng host with"
+            echo "# xenstore-read/xenstore-write access — it does NOT work on bare metal"
+            echo "# or non-XCP-ng hypervisors. Set ENCRYPT_REDIS_CREDENTIALS=false to disable."
+            echo "#"
+            echo "# WARNING: the encryption key is split between XenStore"
+            echo "# (vm-data/xo-encryption-key) and /var/lib/xo-server/data/xo-encryption-key."
+            echo "# If either half is lost while this is enabled, DO NOT restart xo-server:"
+            echo "# it will regenerate both halves and the existing records become"
+            echo "# permanently undecryptable. Keep a passphrase-protected XO config export"
+            echo "# off this VM. Ref: https://docs.xen-orchestra.com/credential-encryption"
+            echo "encryptCredentialDatabase = true"
+        fi)
 
 [remoteOptions]
 mountsDir = '/run/xo-server/mounts'
 useSudo = true
 EOF
-    # config.toml can hold Redis credentials (REDIS_URI) in plaintext, so it
-    # must not be left at tee's default world-readable mode.
-    run_cmd sudo chmod 600 "$XO_CONFIG_FILE"
+        # config.toml can hold Redis credentials (REDIS_URI) in plaintext, so it
+        # must not be left at tee's default world-readable mode.
+        run_cmd sudo chmod 600 "$XO_CONFIG_FILE"
     fi # end DRY_RUN check
 
     # Set ownership if service user is defined
@@ -2528,7 +2529,7 @@ create_systemd_service() {
     # normally holds (CAP_CHOWN, CAP_DAC_OVERRIDE, CAP_FOWNER, ...).
     local CAP_BLOCK=""
     if [[ "$EXEC_USER" != "root" ]]; then
-        CAP_BLOCK=$(cat << 'CAPEOF'
+        CAP_BLOCK=$(cat <<'CAPEOF'
 
 # Allow binding to privileged ports (80/443)
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -2538,13 +2539,13 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE
 # CAP_SYS_ADMIN: required for mount syscall (NFS/CIFS remotes)
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SETUID CAP_SETGID CAP_SYS_ADMIN CAP_AUDIT_WRITE
 CAPEOF
-)
+        )
     fi
 
     if [[ "$DRY_RUN" == "true" ]]; then
         echo "[DRY-RUN] Would write /etc/systemd/system/xo-server.service"
     else
-    sudo tee /etc/systemd/system/xo-server.service > /dev/null << EOF
+        sudo tee /etc/systemd/system/xo-server.service >/dev/null <<EOF
 [Unit]
 Description=Xen Orchestra Server
 After=network-online.target redis.service valkey.service
@@ -2604,7 +2605,7 @@ configure_sudo() {
         if [[ "$DRY_RUN" == "true" ]]; then
             echo "[DRY-RUN] Would write $SUDOERS_FILE"
         else
-        sudo tee "$SUDOERS_FILE" > /dev/null << EOF
+            sudo tee "$SUDOERS_FILE" >/dev/null <<EOF
 # Allow ${SERVICE_USER} to mount/unmount for XO remote storage operations
 # Ref: https://docs.xen-orchestra.com/install-from-sources
 ${SERVICE_USER} ALL=(root) NOPASSWD: /bin/mount, /usr/bin/mount, /bin/umount, /usr/bin/umount, /bin/findmnt, /usr/bin/findmnt
@@ -2654,7 +2655,7 @@ configure_xenstore_access() {
 
         # udev rule: hand the xenbus device node to the 'xenstore' group (rw).
         # This persists the permission across reboots / device re-creation.
-        sudo tee "$UDEV_RULE" > /dev/null << 'EOF'
+        sudo tee "$UDEV_RULE" >/dev/null <<'EOF'
 # Allow members of the 'xenstore' group to access the Xen xenbus device so a
 # non-root xo-server can read/write XenStore for credential encryption.
 # Installed by install-xen-orchestra.sh when SERVICE_USER is non-root and
@@ -2845,18 +2846,18 @@ require_remote_branch() {
     local rc=0
 
     git ls-remote --exit-code --heads "$repo" "refs/heads/${branch}" >/dev/null 2>&1 || rc=$?
-    (( rc == 0 )) && return 0
+    ((rc == 0)) && return 0
 
     # --exit-code returns 2 when the remote answered but nothing matched;
     # anything else means GitHub could not be asked at all.
-    if (( rc != 2 )); then
+    if ((rc != 2)); then
         log_error "Could not reach ${repo} to check GIT_BRANCH=${branch} (network unavailable?)"
         exit 1
     fi
 
     rc=0
     git ls-remote --exit-code --tags "$repo" "refs/tags/${branch}" >/dev/null 2>&1 || rc=$?
-    if (( rc == 0 )); then
+    if ((rc == 0)); then
         log_error "GIT_BRANCH=${branch} is a tag. Only branches are supported."
         log_error "Set GIT_BRANCH to a branch (for example master) in xo-config.cfg."
     else
@@ -2908,7 +2909,7 @@ snapshot_xo_vm() {
     # note at the top of this file.
     local -
     set +x
-    local label="$1"  # e.g. "pre-update" or "pre-rebuild"
+    local label="$1" # e.g. "pre-update" or "pre-rebuild"
 
     local virt_type
     virt_type=$(systemd-detect-virt 2>/dev/null || echo "unknown")
@@ -3048,16 +3049,16 @@ prune_xo_vm_snapshots() {
 
     local now_epoch
     now_epoch=$(date +%s)
-    local max_age=$(( SNAPSHOT_RETENTION_DAYS * 86400 ))
+    local max_age=$((SNAPSHOT_RETENTION_DAYS * 86400))
     local idx=0 deleted=0
     while IFS=' ' read -r snap_id snap_time; do
         [[ -z "$snap_id" ]] && continue
-        idx=$(( idx + 1 ))
+        idx=$((idx + 1))
 
         local reason=""
-        if (( idx > SNAPSHOT_KEEP )); then
+        if ((idx > SNAPSHOT_KEEP)); then
             reason="beyond SNAPSHOT_KEEP=${SNAPSHOT_KEEP}"
-        elif [[ "$snap_time" =~ ^[0-9]+$ ]] && (( now_epoch - snap_time > max_age )); then
+        elif [[ "$snap_time" =~ ^[0-9]+$ ]] && ((now_epoch - snap_time > max_age)); then
             reason="older than SNAPSHOT_RETENTION_DAYS=${SNAPSHOT_RETENTION_DAYS}"
         fi
         [[ -z "$reason" ]] && continue
@@ -3070,12 +3071,12 @@ prune_xo_vm_snapshots() {
             2>/dev/null) || del_code=""
 
         if [[ "$del_code" == "200" || "$del_code" == "202" || "$del_code" == "204" ]]; then
-            deleted=$(( deleted + 1 ))
+            deleted=$((deleted + 1))
             log_info "Pruned old VM snapshot ${snap_id} (${reason})."
         else
             log_warning "Could not delete VM snapshot ${snap_id} (HTTP ${del_code:-unreachable}); leaving it."
         fi
-    done <<< "$candidates"
+    done <<<"$candidates"
 
     if [[ $deleted -gt 0 ]]; then
         log_success "Pruned ${deleted} old VM snapshot(s)."
@@ -3131,9 +3132,9 @@ create_backup() {
 
     local TOTAL_BACKUPS=${#ALL_BACKUPS[@]}
     if [[ $TOTAL_BACKUPS -gt $BACKUP_KEEP ]]; then
-        local TO_DELETE=$(( TOTAL_BACKUPS - BACKUP_KEEP ))
+        local TO_DELETE=$((TOTAL_BACKUPS - BACKUP_KEEP))
         log_info "Removing ${TO_DELETE} old backup(s)..."
-        for (( idx=BACKUP_KEEP; idx<TOTAL_BACKUPS; idx++ )); do
+        for ((idx = BACKUP_KEEP; idx < TOTAL_BACKUPS; idx++)); do
             log_info "Removing old backup: $(basename "${ALL_BACKUPS[$idx]}")"
             run_cmd sudo rm -rf "${ALL_BACKUPS[$idx]}"
         done
@@ -3284,7 +3285,9 @@ restore_xo() {
         fi
     else
         echo -n "Enter the number of the backup to restore [1-${TOTAL}], or 'q' to quit: "
-        read -t 300 -r CHOICE || { log_error "Input timeout"; exit 1; }
+        read -t 300 -r CHOICE || {
+            log_error "Input timeout"; exit 1
+        }
         if [[ "$CHOICE" == "q" ]] || [[ "$CHOICE" == "Q" ]]; then
             log_info "Restore cancelled."
             return 0
@@ -3309,7 +3312,9 @@ restore_xo() {
     echo ""
     log_warning "You are about to restore: $SELECTED_NAME"
     log_warning "This will replace the current installation at $INSTALL_DIR"
-    prompt_yes_no "Restore $SELECTED_NAME? This will replace $INSTALL_DIR" || { log_info "Restore cancelled."; return 0; }
+    prompt_yes_no "Restore $SELECTED_NAME? This will replace $INSTALL_DIR" || {
+        log_info "Restore cancelled."; return 0
+    }
 
     # Stop the service
     log_info "Stopping xo-server service..."
@@ -3427,14 +3432,14 @@ check_active_xo_tasks() {
         log_info "(Press Enter on username to skip and proceed with the update.)"
         printf '\n'
 
-        read -rp "XO Username: " xo_user < /dev/tty
+        read -rp "XO Username: " xo_user </dev/tty
         if [[ -z "$xo_user" ]]; then
             log_warning "Task check skipped. Ensure no tasks are running before proceeding."
             return 0
         fi
 
         # Read password silently — never logged, cached, or written to disk
-        read -rsp "XO Password: " xo_pass < /dev/tty
+        read -rsp "XO Password: " xo_pass </dev/tty
         printf '\n'
         if [[ -z "$xo_pass" ]]; then
             log_warning "No password provided. Task check skipped."
@@ -3451,7 +3456,7 @@ check_active_xo_tasks() {
     local auth_attempts=0
     local max_auth_attempts=3
     while [[ $auth_attempts -lt $max_auth_attempts ]]; do
-        (( auth_attempts++ )) || true
+        ((auth_attempts++)) || true
 
         log_info "Querying active tasks as ${auth_label}..."
 
@@ -3488,17 +3493,18 @@ check_active_xo_tasks() {
                 esc_user=$(curl_config_quote xo_user)
                 esc_pass=$(curl_config_quote xo_pass)
 
-                http_code=$(printf 'user = "%s:%s"\n' "$esc_user" "$esc_pass" | \
-                    curl "${curl_opts[@]}" -K - \
-                    "${base_url}/rest/v0/tasks?filter=status%3Apending&fields=*" \
-                    2>/dev/null) || true
+                http_code=$(printf 'user = "%s:%s"\n' "$esc_user" "$esc_pass" \
+                    | curl "${curl_opts[@]}" -K - \
+                        "${base_url}/rest/v0/tasks?filter=status%3Apending&fields=*" \
+                        2>/dev/null) || true
 
                 # Wipe escaped credentials immediately
-                esc_pass="" ; unset esc_pass
+                esc_pass=""
+                unset esc_pass
             fi
 
             if [[ "$http_code" == "200" ]]; then
-                task_response=$(< "$resp_file")
+                task_response=$(<"$resp_file")
                 connected=true
                 break
             fi
@@ -3512,8 +3518,10 @@ check_active_xo_tasks() {
         # On 401: token may be expired or credentials wrong — offer a retry
         if [[ "${http_code}" == "401" ]]; then
             # Clear expired/invalid credentials from memory
-            xo_pass="" ; unset xo_pass
-            xo_token="" ; unset xo_token
+            xo_pass=""
+            unset xo_pass
+            xo_token=""
+            unset xo_token
 
             if [[ "$NON_INTERACTIVE" == "true" ]]; then
                 log_warning "Authentication failed for ${auth_label} (token may be expired). Task check skipped."
@@ -3536,11 +3544,11 @@ check_active_xo_tasks() {
             printf "  [s] Skip the task check and proceed with the update\n"
             printf '\n'
             local retry_choice
-            read -rp "Choice [1/2/s]: " retry_choice < /dev/tty
+            read -rp "Choice [1/2/s]: " retry_choice </dev/tty
 
             case "$retry_choice" in
                 1)
-                    read -rsp "New authentication token: " xo_token < /dev/tty
+                    read -rsp "New authentication token: " xo_token </dev/tty
                     printf '\n'
                     if [[ -z "$xo_token" ]]; then
                         log_warning "No token entered. Task check skipped."
@@ -3551,13 +3559,13 @@ check_active_xo_tasks() {
                     auth_label="new authentication token"
                     ;;
                 2)
-                    read -rp "XO Username: " xo_user < /dev/tty
+                    read -rp "XO Username: " xo_user </dev/tty
                     if [[ -z "$xo_user" ]]; then
                         log_warning "No username entered. Task check skipped."
                         rm -f "$resp_file"
                         return 0
                     fi
-                    read -rsp "XO Password: " xo_pass < /dev/tty
+                    read -rsp "XO Password: " xo_pass </dev/tty
                     printf '\n'
                     if [[ -z "$xo_pass" ]]; then
                         log_warning "No password provided. Task check skipped."
@@ -3580,8 +3588,10 @@ check_active_xo_tasks() {
     done
 
     # Clear sensitive values from memory — no longer needed
-    xo_pass="" ; unset xo_pass
-    xo_token="" ; unset xo_token
+    xo_pass=""
+    unset xo_pass
+    xo_token=""
+    unset xo_token
     rm -f "$resp_file"
 
     if [[ "$connected" != "true" ]]; then
@@ -3617,14 +3627,14 @@ check_active_xo_tasks() {
     if command -v jq &>/dev/null; then
         total_pending=$(printf '%s' "$task_response" \
             | jq '[.[] | select((.properties.name // "") != "XO user authentication")] | length' \
-            2>/dev/null) || total_pending=0
+                2>/dev/null) || total_pending=0
         task_count=$(printf '%s' "$task_response" \
             | jq --argjson cutoff "${xo_start_ms:-0}" '
                 [.[]
                  | select((.properties.name // "") != "XO user authentication")
                  | select($cutoff == 0 or (.start // 0) >= $cutoff)
                 ] | length' \
-            2>/dev/null) || task_count=0
+                2>/dev/null) || task_count=0
     else
         # shellcheck disable=SC2016
         local node_counts
@@ -3677,7 +3687,7 @@ check_active_xo_tasks() {
                      | select((.properties.name // "") != "XO user authentication")
                      | select($cutoff == 0 or (.start // 0) >= $cutoff)
                     ] | .[] | (.properties.name // .id // "unknown task")' \
-                2>/dev/null || true)
+                    2>/dev/null || true)
         else
             # shellcheck disable=SC2016
             printf '%s' "$task_response" | XO_CUTOFF="${xo_start_ms:-0}" node -e '
@@ -3952,7 +3962,9 @@ rebuild_xo() {
     log_warning "  3. Perform a clean rebuild"
     log_info "Settings in /etc/xo-server and /var/lib/xo-server will NOT be changed."
     echo ""
-    prompt_yes_no "Continue with rebuild?" || { log_info "Rebuild cancelled."; return 0; }
+    prompt_yes_no "Continue with rebuild?" || {
+        log_info "Rebuild cancelled."; return 0
+    }
 
     # Snapshot while xo-server is still up -- it talks to the REST API on
     # localhost, so it must run before the service stops below or every
@@ -4097,7 +4109,9 @@ reconfigure_xo() {
     log_warning "Database and user data in /var/lib/xo-server will NOT be affected."
     log_warning "NFS/CIFS mounts and reverse proxy settings will continue to work."
     echo ""
-    prompt_yes_no "Continue with reconfiguration?" || { log_info "Reconfiguration cancelled."; return 0; }
+    prompt_yes_no "Continue with reconfiguration?" || {
+        log_info "Reconfiguration cancelled."; return 0
+    }
 
     # Stop the service
     log_info "Stopping xo-server service..."
@@ -4240,15 +4254,15 @@ wait_for_xo_ready() {
 
     log_info "Waiting for Xen Orchestra to become ready (up to $((RETRIES * DELAY))s)..."
 
-    for (( i=1; i<=RETRIES; i++ )); do
+    for ((i = 1; i <= RETRIES; i++)); do
         # Try HTTPS endpoint; fall back to HTTP if HTTPS port is not 443
         if curl -sk --max-time 3 "https://localhost:${HTTPS_PORT}" -o /dev/null -w "%{http_code}" 2>/dev/null \
-                | grep -qE '^[23]'; then
+            | grep -qE '^[23]'; then
             log_success "Xen Orchestra is ready (HTTPS on port ${HTTPS_PORT})"
             return 0
         fi
         if curl -s --max-time 3 "http://localhost:${HTTP_PORT}" -o /dev/null -w "%{http_code}" 2>/dev/null \
-                | grep -qE '^[23]'; then
+            | grep -qE '^[23]'; then
             log_success "Xen Orchestra is ready (HTTP on port ${HTTP_PORT})"
             return 0
         fi
@@ -4289,7 +4303,7 @@ print_summary() {
     SERVER_IP=$(detect_server_ip)
     local HTTP_URL="http://${SERVER_IP}"
     local HTTPS_URL="https://${SERVER_IP}"
-    [[ "$HTTP_PORT" != "80" ]]   && HTTP_URL="${HTTP_URL}:${HTTP_PORT}"
+    [[ "$HTTP_PORT" != "80" ]] && HTTP_URL="${HTTP_URL}:${HTTP_PORT}"
     [[ "$HTTPS_PORT" != "443" ]] && HTTPS_URL="${HTTPS_URL}:${HTTPS_PORT}"
     echo "  - HTTP:  ${HTTP_URL}"
     echo "  - HTTPS: ${HTTPS_URL}"
@@ -4366,7 +4380,7 @@ install_xo_proxy() {
     detect_package_manager
 
     # Check if expect is installed
-    if ! command -v expect &> /dev/null; then
+    if ! command -v expect &>/dev/null; then
         log_info "Installing expect for automated SSH interaction..."
         pkg_update_soft
         # shellcheck disable=SC2086
@@ -4380,7 +4394,9 @@ install_xo_proxy() {
     echo ""
 
     while true; do
-        read -rp "IP address of Pool Master: " POOL_MASTER_IP || { log_error "No input"; exit 1; }
+        read -rp "IP address of Pool Master: " POOL_MASTER_IP || {
+            log_error "No input"; exit 1
+        }
         is_ipv4 "$POOL_MASTER_IP" && break
         log_warning "Please enter an IPv4 address such as 192.168.1.10."
     done
@@ -4436,7 +4452,7 @@ install_xo_proxy() {
         log_info "  (installing sshpass would avoid the second prompt; nothing else changes)"
         ssh "${POOL_HOSTKEY_OPTS[@]}" -o ConnectTimeout=10 "$HOST_USERNAME@$POOL_MASTER_IP" "echo 'Connection successful'" >/dev/null 2>"$ssh_err" || ssh_ok=$?
     fi
-    if (( ssh_ok != 0 )); then
+    if ((ssh_ok != 0)); then
         explain_pool_master_ssh_failure "$ssh_err"
         exit 1
     fi
@@ -4450,14 +4466,18 @@ install_xo_proxy() {
     echo ""
 
     while true; do
-        read -rp "IP address for proxy [dhcp]: " PROXY_IP || { log_error "No input"; exit 1; }
+        read -rp "IP address for proxy [dhcp]: " PROXY_IP || {
+            log_error "No input"; exit 1
+        }
         PROXY_IP=${PROXY_IP:-dhcp}
         is_ipv4_or_dhcp "$PROXY_IP" && break
         log_warning "Please enter an IPv4 address, or press Enter for dhcp."
     done
 
     while true; do
-        read -rp "Custom NTP server (leave blank for default): " NTP_SERVER || { log_error "No input"; exit 1; }
+        read -rp "Custom NTP server (leave blank for default): " NTP_SERVER || {
+            log_error "No input"; exit 1
+        }
         [[ -z "$NTP_SERVER" ]] && break
         is_host_or_ipv4 "$NTP_SERVER" && break
         log_warning "Please enter a host name or IPv4 address, or leave blank."
@@ -4573,10 +4593,10 @@ install_xo_proxy() {
     # Install xo-cli locally
     echo ""
     log_info "Installing xo-cli..."
-    if command -v xo-cli &> /dev/null; then
+    if command -v xo-cli &>/dev/null; then
         log_info "xo-cli is already installed"
     else
-        if ! command -v npm &> /dev/null; then
+        if ! command -v npm &>/dev/null; then
             log_error "npm is not installed. Please install Node.js first."
             exit 1
         fi
@@ -4596,7 +4616,7 @@ install_xo_proxy() {
     XO_CLI_SCRIPT=$(mktemp --tmpdir xo-cli-XXXXXX)
     chmod 700 "$XO_CLI_SCRIPT"
     add_exit_cleanup 'rm -f "$XO_CLI_SCRIPT"'
-    cat > "$XO_CLI_SCRIPT" << 'XO_CLI_EXPECT_END'
+    cat >"$XO_CLI_SCRIPT" <<'XO_CLI_EXPECT_END'
 #!/usr/bin/expect -f
 
 set timeout 30
@@ -4854,7 +4874,7 @@ is_ipv4() {
     [[ "$addr" =~ $IPV4_SHAPE_REGEX ]] || return 1
     local IFS='.'
     for octet in $addr; do
-        (( 10#$octet <= 255 )) || return 1
+        ((10#$octet <= 255)) || return 1
     done
     return 0
 }
@@ -4865,7 +4885,9 @@ is_ipv4() {
 is_host_or_ipv4() {
     local v="$1"
     [[ -n "$v" && ${#v} -le 253 ]] || return 1
-    [[ "$v" =~ ^[0-9.]+$ ]] && { is_ipv4 "$v"; return; }
+    [[ "$v" =~ ^[0-9.]+$ ]] && {
+        is_ipv4 "$v"; return
+    }
     [[ "$v" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] && [[ "$v" != *..* ]]
 }
 
@@ -4879,7 +4901,7 @@ is_ipv4_or_dhcp() {
 # is enforced at the prompt.
 is_port() {
     [[ "$1" =~ ^[0-9]+$ ]] || return 1
-    (( 10#$1 >= 1 && 10#$1 <= 65535 ))
+    ((10#$1 >= 1 && 10#$1 <= 65535))
 }
 
 # Accept only a URL we are willing to hand to a remote shell.
@@ -4890,7 +4912,7 @@ is_port() {
 # would split the argument.
 is_safe_url() {
     case "$1" in
-        http://*|https://*) ;;
+        http://* | https://*) ;;
         *) return 1 ;;
     esac
     [[ "$1" != *"'"* ]] || return 1
@@ -4954,7 +4976,7 @@ explain_pool_master_ssh_failure() {
     [[ -r "$err_file" ]] && err=$(<"$err_file")
 
     case "$err" in
-        *"REMOTE HOST IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*)
+        *"REMOTE HOST IDENTIFICATION HAS CHANGED"* | *"Host key verification failed"*)
             log_error "The SSH host key of ${POOL_MASTER_IP} is not the one this machine saved earlier."
             log_error "Your password was not tried. This happens after a host is reinstalled."
             log_error "  1. On that host's own console, run:"
@@ -4967,7 +4989,7 @@ explain_pool_master_ssh_failure() {
         *"Permission denied"*)
             log_error "The pool master refused the login. Check the user name and password."
             ;;
-        *"timed out"*|*"Connection refused"*|*"No route to host"*|*"Could not resolve"*|*"unreachable"*)
+        *"timed out"* | *"Connection refused"* | *"No route to host"* | *"Could not resolve"* | *"unreachable"*)
             log_error "Could not reach ${POOL_MASTER_IP} on port 22. Check the address and that the host is up."
             ;;
         *)
@@ -5073,7 +5095,7 @@ deploy_xapi_login() {
         "curl -sk --max-time 30 -H 'Content-Type: text/xml' \
               --data-binary @- https://localhost/" 2>/dev/null) || true
 
-    DEPLOY_SESSION=$(grep -o 'OpaqueRef:[A-Za-z0-9._-]*' <<< "$reply" | head -1 || true)
+    DEPLOY_SESSION=$(grep -o 'OpaqueRef:[A-Za-z0-9._-]*' <<<"$reply" | head -1 || true)
 
     if [[ -z "$DEPLOY_SESSION" ]]; then
         log_error "Could not log in to XAPI on the pool master."
@@ -5218,15 +5240,16 @@ deploy_checksum_source() {
     local url="$1"
     case "$url" in
         *//cloud-images.ubuntu.com/*) printf 'SHA256SUMS 256' ;;
-        *//repo.almalinux.org/*)      printf 'CHECKSUM 256' ;;
-        *//cloud.centos.org/*)        printf 'CHECKSUM 256' ;;
-        *//dl.rockylinux.org/*)       printf 'CHECKSUM 256' ;;
+        *//repo.almalinux.org/*) printf 'CHECKSUM 256' ;;
+        *//cloud.centos.org/*) printf 'CHECKSUM 256' ;;
+        *//dl.rockylinux.org/*) printf 'CHECKSUM 256' ;;
         *//dl-cdn.alpinelinux.org/*)
             # Alpine publishes no shared sums file for its cloud images: each
             # one has its own "<image>.sha512" beside it, holding the SHA-512
             # digest and nothing else -- no filename. Read off the mirror for
             # the 3.24 image this catalogue requests.
-            local alpine_base="${url##*/}"; alpine_base="${alpine_base%%\?*}"
+            local alpine_base="${url##*/}"
+            alpine_base="${alpine_base%%\?*}"
             printf '%s.sha512 512' "$alpine_base"
             ;;
         *//dl.fedoraproject.org/*)
@@ -5243,13 +5266,14 @@ deploy_checksum_source() {
             # "Base-Generic-" that only the image carries, and swap the "."
             # before the architecture for a "-". Read off the mirror, not
             # guessed.
-            local base="${url##*/}"; base="${base%%\?*}"
+            local base="${url##*/}"
+            base="${base%%\?*}"
             local stem="${base%.qcow2}"
             stem="${stem/Cloud-Base-Generic-/Cloud-}"
             stem="${stem/.x86_64/-x86_64}"
             printf '%s-CHECKSUM 256' "$stem"
             ;;
-        *)                            printf 'SHA512SUMS 512' ;;
+        *) printf 'SHA512SUMS 512' ;;
     esac
 }
 
@@ -5279,10 +5303,10 @@ deploy_progress_columns() {
     local cols
     cols=$(tput cols 2>/dev/null) || cols=80
     [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
-    (( cols > 200 )) && cols=200
-    (( cols < 40 )) && cols=40
+    ((cols > 200)) && cols=200
+    ((cols < 40)) && cols=40
     # The -1 is the fix; the clamp above only bounds it.
-    printf '%s' "$(( cols - 1 ))"
+    printf '%s' "$((cols - 1))"
 }
 
 # Draw a transfer progress bar that grows instead of repainting.
@@ -5340,21 +5364,21 @@ deploy_draw_progress_n() {
     cols=$(deploy_progress_columns)
     # Leave room for " 100.0%" (7) plus a space, so the bar itself never
     # collides with the percentage the way curl's own can.
-    width=$(( cols - 9 ))
-    (( width < 10 )) && width=10
+    width=$((cols - 9))
+    ((width < 10)) && width=10
 
-    if [[ "$total" =~ ^[0-9]+$ ]] && (( total > 0 )); then
-        (( got > total )) && got=$total
+    if [[ "$total" =~ ^[0-9]+$ ]] && ((total > 0)); then
+        ((got > total)) && got=$total
         # Tenths of a percent, integer-only: bash has no floating point, and
         # printing "0%" for the first half-gigabyte of a large image reads as a
         # stalled transfer.
-        pct=$(( got * 1000 / total ))
-        filled=$(( got * width / total ))
+        pct=$((got * 1000 / total))
+        filled=$((got * width / total))
 
         # Nothing to show yet, and nothing has moved since the last draw:
         # return rather than repaint an identical line. Without this the bar
         # is rewritten twice a second even on a stalled transfer.
-        if (( filled == DEPLOY_PROGRESS_FILLED && pct == DEPLOY_PROGRESS_PCT )); then
+        if ((filled == DEPLOY_PROGRESS_FILLED && pct == DEPLOY_PROGRESS_PCT)); then
             return 0
         fi
 
@@ -5377,15 +5401,15 @@ deploy_draw_progress_n() {
         # \033[K clears to end of line rather than padding with spaces, the
         # same technique draw_menu uses to repaint without flicker.
         bar=""
-        for (( i = 0; i < filled; i++ )); do bar+="#"; done
+        for ((i = 0; i < filled; i++)); do bar+="#"; done
         printf '\0337\r%s%s%*s %5s.%s%%\0338' "$eol" "$bar" \
-            "$(( width - filled ))" "" \
-            "$(( pct / 10 ))" "$(( pct % 10 ))" >&2
+            "$((width - filled))" "" \
+            "$((pct / 10))" "$((pct % 10))" >&2
 
         DEPLOY_PROGRESS_FILLED=$filled
         DEPLOY_PROGRESS_PCT=$pct
     else
-        (( got == DEPLOY_PROGRESS_BYTES )) && return 0
+        ((got == DEPLOY_PROGRESS_BYTES)) && return 0
         DEPLOY_PROGRESS_BYTES=$got
         printf '\r%s %s%s' "${label:-transferred}" \
             "$(deploy_human_bytes "$got")" "$eol" >&2
@@ -5400,14 +5424,14 @@ deploy_draw_progress_n() {
 deploy_human_bytes() {
     local b="${1:-0}" tenths
     [[ "$b" =~ ^[0-9]+$ ]] || b=0
-    if (( b >= 1073741824 )); then
-        tenths=$(( b / 107374182 ))
-        printf '%s.%s GiB' "$(( tenths / 10 ))" "$(( tenths % 10 ))"
-    elif (( b >= 1048576 )); then
-        tenths=$(( b / 104857 ))
-        printf '%s.%s MiB' "$(( tenths / 10 ))" "$(( tenths % 10 ))"
-    elif (( b >= 1024 )); then
-        printf '%s KiB' "$(( b / 1024 ))"
+    if ((b >= 1073741824)); then
+        tenths=$((b / 107374182))
+        printf '%s.%s GiB' "$((tenths / 10))" "$((tenths % 10))"
+    elif ((b >= 1048576)); then
+        tenths=$((b / 104857))
+        printf '%s.%s MiB' "$((tenths / 10))" "$((tenths % 10))"
+    elif ((b >= 1024)); then
+        printf '%s KiB' "$((b / 1024))"
     else
         # Sub-kilobyte is printed as bytes rather than rounded to "0 KiB",
         # which reads as nothing having transferred at all.
@@ -5446,7 +5470,7 @@ deploy_curl_with_progress() {
 
     # One final draw so the line ends at the real figure rather than wherever
     # the last poll happened to land, then a newline to release it.
-    (( rc == 0 )) && deploy_draw_progress "$file" "$total"
+    ((rc == 0)) && deploy_draw_progress "$file" "$total"
     printf '\n' >&2
     return "$rc"
 }
@@ -5488,7 +5512,7 @@ deploy_dom0_curl_with_progress() {
     done
     wait "$pid" || rc=$?
 
-    if (( rc == 0 )); then
+    if ((rc == 0)); then
         got=$(dom0_exec "stat -c %s '${remote_file}' 2>/dev/null" | tr -d '\r')
         [[ "$got" =~ ^[0-9]+$ ]] && deploy_draw_progress_n "$got" "$total"
     fi
@@ -5524,11 +5548,13 @@ deploy_curl_upload_with_progress() {
 
     d=$(mktemp -d) || return 1
     fifo="$d/pipe"
-    if ! mkfifo "$fifo" 2>/dev/null; then rm -rf "$d"; return 1; fi
+    if ! mkfifo "$fifo" 2>/dev/null; then
+        rm -rf "$d"; return 1
+    fi
     # Created here, not by dd's 2> in the background job: the poll below can
     # run first, and its `< dd.err` then printed "No such file or directory"
     # over the progress bar.
-    : > "$d/dd.err"
+    : >"$d/dd.err"
 
     # Writer. Blocks until curl opens the read end, which is why it is
     # backgrounded before curl rather than after.
@@ -5537,7 +5563,10 @@ deploy_curl_upload_with_progress() {
 
     # The transfer itself. Its stdout is the status code the caller wants, so
     # it is captured rather than printed.
-    { curl "$@" -H "Content-Length: ${size}" < "$fifo" > "$d/code" 2>/dev/null; echo $? > "$d/rc"; } &
+    {
+        curl "$@" -H "Content-Length: ${size}" <"$fifo" >"$d/code" 2>/dev/null
+        echo $? >"$d/rc"
+    } &
     clpid=$!
 
     DEPLOY_PROGRESS_FILLED=0
@@ -5547,7 +5576,7 @@ deploy_curl_upload_with_progress() {
     while kill -0 "$clpid" 2>/dev/null; do
         # dd rewrites its progress line with carriage returns, so the last
         # "<n> bytes ..." line is the current total.
-        sent=$(tr '\r' '\n' < "$d/dd.err" 2>/dev/null \
+        sent=$(tr '\r' '\n' <"$d/dd.err" 2>/dev/null \
             | grep -E '^[0-9]+ bytes' | tail -1 | awk '{print $1}')
         [[ "$sent" =~ ^[0-9]+$ ]] && deploy_draw_progress_n "$sent" "$size"
         sleep 0.5
@@ -5560,7 +5589,7 @@ deploy_curl_upload_with_progress() {
 
     # Finish the bar at the real figure rather than wherever the last poll
     # landed, then release the line.
-    (( rc == 0 )) && deploy_draw_progress_n "$size" "$size"
+    ((rc == 0)) && deploy_draw_progress_n "$size" "$size"
     printf '\n' >&2
 
     printf -v "$outvar" '%s' "$(cat "$d/code" 2>/dev/null)"
@@ -5611,13 +5640,13 @@ deploy_curl_stream_with_progress() {
     # Created before the background job, as in
     # deploy_curl_upload_with_progress: the poll can run before dd's 2>
     # creates it, which printed "No such file or directory" over the bar.
-    : > "$d/dd.err"
+    : >"$d/dd.err"
 
     DEPLOY_PROGRESS_FILLED=0
     DEPLOY_PROGRESS_PCT=-1
     DEPLOY_PROGRESS_BYTES=-1
 
-    local -a fetch=(curl -fL --no-progress-meter --max-time 0 \
+    local -a fetch=(curl -fL --no-progress-meter --max-time 0
         --speed-limit 1024 --speed-time 120 "$url")
 
     # PIPESTATUS is captured inside the subshell because the foreground shell
@@ -5628,26 +5657,29 @@ deploy_curl_stream_with_progress() {
         local hashpid=""
         if [[ -n "$bits" ]]; then
             mkfifo "$d/digest.fifo"
-            "sha${bits}sum" < "$d/digest.fifo" 2>/dev/null \
-                | awk '{print $1}' > "$d/digest" &
+            "sha${bits}sum" <"$d/digest.fifo" 2>/dev/null \
+                | awk '{print $1}' >"$d/digest" &
             hashpid=$!
         fi
         {
             if [[ -n "$bits" ]]; then
-                ( set -o pipefail; "${fetch[@]}" | tee "$d/digest.fifo" )
+                (
+                    set -o pipefail
+                    "${fetch[@]}" | tee "$d/digest.fifo"
+                )
             else
                 "${fetch[@]}"
             fi
         } \
-        | dd bs=1M status=progress 2>"$d/dd.err" \
-        | curl "$@" > "$d/code" 2>/dev/null
-        printf '%s %s\n' "${PIPESTATUS[0]}" "${PIPESTATUS[2]}" > "$d/rc"
+            | dd bs=1M status=progress 2>"$d/dd.err" \
+            | curl "$@" >"$d/code" 2>/dev/null
+        printf '%s %s\n' "${PIPESTATUS[0]}" "${PIPESTATUS[2]}" >"$d/rc"
         [[ -n "$hashpid" ]] && wait "$hashpid"
     } &
     pipepid=$!
 
     while kill -0 "$pipepid" 2>/dev/null; do
-        sent=$(tr '\r' '\n' < "$d/dd.err" 2>/dev/null \
+        sent=$(tr '\r' '\n' <"$d/dd.err" 2>/dev/null \
             | grep -E '^[0-9]+ bytes' | tail -1 | awk '{print $1}')
         [[ "$sent" =~ ^[0-9]+$ ]] && deploy_draw_progress_n "$sent" "$total"
         sleep 0.5
@@ -5655,13 +5687,13 @@ deploy_curl_stream_with_progress() {
     wait "$pipepid" 2>/dev/null
 
     local dl_rc up_rc
-    read -r dl_rc up_rc < "$d/rc" 2>/dev/null || true
+    read -r dl_rc up_rc <"$d/rc" 2>/dev/null || true
     [[ "$dl_rc" =~ ^[0-9]+$ ]] || dl_rc=1
     [[ "$up_rc" =~ ^[0-9]+$ ]] || up_rc=1
     rc=$dl_rc
-    (( rc == 0 )) && rc=$up_rc
+    ((rc == 0)) && rc=$up_rc
 
-    if (( rc == 0 )) && [[ "$total" =~ ^[0-9]+$ ]] && (( total > 0 )); then
+    if ((rc == 0)) && [[ "$total" =~ ^[0-9]+$ ]] && ((total > 0)); then
         deploy_draw_progress_n "$total" "$total"
     fi
     printf '\n' >&2
@@ -5691,7 +5723,8 @@ deploy_curl_stream_with_progress() {
 # image that was already raw costs a copy rather than a broken template.
 deploy_needs_conversion() {
     local url="$1"
-    local base="${url##*/}"; base="${base%%\?*}"
+    local base="${url##*/}"
+    base="${base%%\?*}"
     [[ "$base" != *.raw ]]
 }
 
@@ -5762,7 +5795,7 @@ deploy_verify_image_checksum() {
     # The pin is SHA-512 by name, so it overrides whatever the origin would
     # otherwise have been read in.
     local sums_file sums_bits
-    read -r sums_file sums_bits <<< "$(deploy_checksum_source "$url")"
+    read -r sums_file sums_bits <<<"$(deploy_checksum_source "$url")"
     sums_bits=$(deploy_image_digest_bits "$url")
 
     if [[ -n "$pinned" ]]; then
@@ -5771,7 +5804,8 @@ deploy_verify_image_checksum() {
     else
         # Both derived from a URL is_safe_url has already cleared of quotes and
         # whitespace, so they stay safe inside the single-quoted remote argument.
-        local base="${url##*/}"; base="${base%%\?*}"
+        local base="${url##*/}"
+        base="${base%%\?*}"
         local dir="${url%/*}"
 
         local sums
@@ -5785,7 +5819,7 @@ deploy_verify_image_checksum() {
             # leading '*' on the name. Ubuntu's SHA256SUMS uses that '*' form
             # for every entry, so the second half of this test is not a corner
             # case there -- it is the only branch that matches.
-            want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<< "$sums")
+            want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<<"$sums")
 
             # BSD tag format: "SHA256 (<name>) = <digest>". cloud.centos.org and
             # dl.rockylinux.org publish this, under a file named CHECKSUM -- the
@@ -5798,7 +5832,7 @@ deploy_verify_image_checksum() {
             # line has the literal algorithm name there, and the regex below
             # rejects that either way.
             if [[ -z "$want" ]]; then
-                want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<< "$sums")
+                want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<<"$sums")
             fi
 
             # A bare digest, the shape of Alpine's per-image "<image>.sha512".
@@ -5807,7 +5841,7 @@ deploy_verify_image_checksum() {
             # would be taking some other image's hash. The digest is still
             # checked for length and hex below like any other.
             if [[ -z "$want" && "$sums_file" == "${base}".* ]]; then
-                want=$(awk 'NF == 1 { print $1; exit }' <<< "$sums")
+                want=$(awk 'NF == 1 { print $1; exit }' <<<"$sums")
             fi
         fi
 
@@ -5821,7 +5855,7 @@ deploy_verify_image_checksum() {
     fi
 
     # A hex digest is two characters per byte: 128 for SHA-512, 64 for SHA-256.
-    local hex_len=$(( sums_bits / 4 ))
+    local hex_len=$((sums_bits / 4))
     if [[ ! "$want" =~ ^[a-fA-F0-9]{$hex_len}$ ]]; then
         log_error "The expected SHA-${sums_bits} digest is not ${hex_len} hex characters:"
         log_error "  ${want}"
@@ -5830,8 +5864,8 @@ deploy_verify_image_checksum() {
 
     local got
     case "$where" in
-        dom0)   got=$(dom0_exec "sha${sums_bits}sum '${tmp}' 2>/dev/null | awk '{print \$1}'" | tr -d '\r') ;;
-        local)  got=$("sha${sums_bits}sum" "$tmp" 2>/dev/null | awk '{print $1}') ;;
+        dom0) got=$(dom0_exec "sha${sums_bits}sum '${tmp}' 2>/dev/null | awk '{print \$1}'" | tr -d '\r') ;;
+        local) got=$("sha${sums_bits}sum" "$tmp" 2>/dev/null | awk '{print $1}') ;;
         digest) got="$tmp" ;;
     esac
     if [[ ! "$got" =~ ^[a-fA-F0-9]{$hex_len}$ ]]; then
@@ -5865,7 +5899,7 @@ deploy_verify_image_checksum() {
 # which has to pick the algorithm before the bytes go past.
 deploy_image_digest_bits() {
     local sums_file sums_bits
-    read -r sums_file sums_bits <<< "$(deploy_checksum_source "$1")"
+    read -r sums_file sums_bits <<<"$(deploy_checksum_source "$1")"
     [[ -n "${XO_DEPLOY_IMAGE_SHA512:-}" ]] && sums_bits=512
     printf '%s' "$sums_bits"
 }
@@ -5897,7 +5931,7 @@ deploy_import_vdi_from_url() {
     # Anything but "no room to stage" is a real failure. Falling through to
     # streaming after a download that already exhausted its retries would just
     # spend another few minutes arriving at the same place.
-    if (( rc != 2 )); then
+    if ((rc != 2)); then
         return $rc
     fi
 
@@ -5945,7 +5979,7 @@ deploy_import_vdi_from_url() {
         return 1
     fi
 
-    log_info "  image is $(( size / 1048576 )) MiB; streaming it into the disk"
+    log_info "  image is $((size / 1048576)) MiB; streaming it into the disk"
 
     local vdi_ref
     if ! vdi_ref=$(deploy_vdi_ref "$vdi"); then
@@ -5960,8 +5994,8 @@ deploy_import_vdi_from_url() {
     # the program, a pipe hands back SIGPIPE (141) instead of whatever actually
     # went wrong. This is also how the config-drive upload feeds dom0_exec.
     local rc=0
-    dom0_exec "bash -s -- '${url}' '${size}' '${target}'" <<< "$(deploy_stream_script)" || rc=$?
-    if (( rc == 0 )) && ! deploy_task_check "$task"; then
+    dom0_exec "bash -s -- '${url}' '${size}' '${target}'" <<<"$(deploy_stream_script)" || rc=$?
+    if ((rc == 0)) && ! deploy_task_check "$task"; then
         rc=1
     fi
     deploy_task_destroy "$task"
@@ -5989,7 +6023,7 @@ deploy_vdi_ref() {
         # next fix to either.
         local reply
         reply=$(deploy_xapi_call "VDI.get_by_uuid" "$DEPLOY_SESSION" "$uuid")
-        ref=$(grep -o 'OpaqueRef:[A-Za-z0-9._-]*' <<< "$reply" | head -1 || true)
+        ref=$(grep -o 'OpaqueRef:[A-Za-z0-9._-]*' <<<"$reply" | head -1 || true)
     fi
 
     [[ "$ref" =~ ^OpaqueRef: ]] || return 1
@@ -6023,7 +6057,7 @@ deploy_xapi_call() {
     xml=$(printf '<?xml version="1.0"?><methodCall><methodName>%s</methodName><params>%s</params></methodCall>' \
         "$method" "$params")
     dom0_exec "curl -sk --max-time 30 -H 'Content-Type: text/xml' \
-        --data-binary @- https://localhost/ 2>/dev/null" <<< "$xml" || true
+        --data-binary @- https://localhost/ 2>/dev/null" <<<"$xml" || true
 }
 
 # The XAPI endpoint URL for reading a VDI's raw bytes back.
@@ -6059,7 +6093,7 @@ deploy_task_create() {
     local label="$1"
     local reply
     reply=$(deploy_xapi_call "task.create" "$DEPLOY_SESSION" "$label" "$label")
-    grep -o 'OpaqueRef:[A-Za-z0-9._-]*' <<< "$reply" | tail -1 || true
+    grep -o 'OpaqueRef:[A-Za-z0-9._-]*' <<<"$reply" | tail -1 || true
 }
 
 # Read a finished task and decide whether the import actually worked.
@@ -6080,28 +6114,31 @@ deploy_task_check() {
 
     local reply status
     reply=$(deploy_xapi_call "task.get_status" "$DEPLOY_SESSION" "$task")
-    status=$(sed -n 's/.*<value>\(pending\|success\|failure\|cancelling\|cancelled\)<\/value>.*/\1/p' <<< "$reply" | head -1)
+    status=$(sed -n 's/.*<value>\(pending\|success\|failure\|cancelling\|cancelled\)<\/value>.*/\1/p' <<<"$reply" | head -1)
 
     # A pending task here means XAPI answered the HTTP request before it had
     # finished writing. Give it a bounded moment rather than calling it broken.
     local waited=0
-    while [[ "$status" == "pending" ]] && (( waited < 60 )); do
-        sleep 2; waited=$(( waited + 2 ))
+    while [[ "$status" == "pending" ]] && ((waited < 60)); do
+        sleep 2
+        waited=$((waited + 2))
         reply=$(deploy_xapi_call "task.get_status" "$DEPLOY_SESSION" "$task")
-        status=$(sed -n 's/.*<value>\(pending\|success\|failure\|cancelling\|cancelled\)<\/value>.*/\1/p' <<< "$reply" | head -1)
+        status=$(sed -n 's/.*<value>\(pending\|success\|failure\|cancelling\|cancelled\)<\/value>.*/\1/p' <<<"$reply" | head -1)
     done
 
     case "$status" in
         success) return 0 ;;
         pending)
             log_warning "  the import task was still pending after 60s; not waiting further."
-            return 0 ;;
+            return 0
+            ;;
         "")
             # An unparsed reply is not a success. Print what XAPI actually sent
             # so the next run does not have to guess at it as well.
             log_warning "  could not read the import task's status. XAPI replied:"
             log_warning "    ${reply:0:400}"
-            return 0 ;;
+            return 0
+            ;;
     esac
 
     log_error "  XAPI reported the import as ${status}:"
@@ -6168,9 +6205,9 @@ deploy_import_vdi_staged() {
     # the origin refuses to report a length do we fall back to that floor.
     local need_mb=4096 size=""
     size=$(dom0_exec "curl -fsSLI '${url}' 2>/dev/null | tr -d '\r' | grep -i '^content-length:' | tail -1 | awk '{print \$2}'" 2>/dev/null | tr -d '\r' || true)
-    if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 0 )); then
+    if [[ "$size" =~ ^[0-9]+$ ]] && ((size > 0)); then
         # A little headroom over the image itself for filesystem overhead.
-        need_mb=$(( size / 1048576 + 256 ))
+        need_mb=$((size / 1048576 + 256))
         # Content-Length measures the compressed download, which for a qcow2 is
         # a fraction of what it expands to -- Ubuntu 24.04 is 596 MiB on the
         # wire and 3.5 GiB once converted. Budgeting only for the download
@@ -6179,7 +6216,7 @@ deploy_import_vdi_staged() {
         # so it is estimated at four times the compressed size; the conversion
         # itself checks the real figure once qemu-img can be asked.
         if [[ "$convert" == "true" ]]; then
-            need_mb=$(( size / 1048576 * 5 + 256 ))
+            need_mb=$((size / 1048576 * 5 + 256))
         fi
     fi
 
@@ -6199,7 +6236,7 @@ deploy_import_vdi_staged() {
     # anything this script declares -- sails straight through it.
     local free_mb
     free_mb=$(dom0_exec "df -BM --output=avail /var/tmp 2>/dev/null | tail -1 | tr -d ' M'" | tr -d '\r')
-    if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < need_mb )); then
+    if [[ "$free_mb" =~ ^[0-9]+$ ]] && ((free_mb < need_mb)); then
         log_info "  /var/tmp on the pool master has ${free_mb} MiB free; staging needs ${need_mb} MiB."
         return 2
     fi
@@ -6244,7 +6281,7 @@ deploy_import_vdi_staged() {
     # the bar picks up from whatever is on disk rather than restarting at zero,
     # which is the honest figure for a resumed transfer.
     if ! deploy_dom0_curl_with_progress "$dl" "$size" \
-            "curl -fL --no-progress-meter -o '${dl}' -C - \
+        "curl -fL --no-progress-meter -o '${dl}' -C - \
             --retry 5 --retry-delay 3 --retry-all-errors \
             --speed-limit 1024 --speed-time 60 --max-time 3600 '${url}'"; then
         log_error "Failed to download the image on the pool master."
@@ -6256,10 +6293,10 @@ deploy_import_vdi_staged() {
 
     # A truncated download that curl reported as fine still has to be caught:
     # importing it would produce a VM that boots to a corrupt filesystem.
-    if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 0 )); then
+    if [[ "$size" =~ ^[0-9]+$ ]] && ((size > 0)); then
         local got
         got=$(dom0_exec "stat -c %s '${dl}' 2>/dev/null" | tr -d '\r')
-        if [[ "$got" =~ ^[0-9]+$ ]] && (( got != size )); then
+        if [[ "$got" =~ ^[0-9]+$ ]] && ((got != size)); then
             log_error "The staged image is ${got} bytes; the server said ${size}."
             log_error "Refusing to import a truncated image."
             dom0_exec "rm -f '${dl}'" >/dev/null 2>&1 || true
@@ -6293,7 +6330,7 @@ deploy_import_vdi_staged() {
     if [[ "$convert" == "true" ]]; then
         local vsize=""
         vsize=$(dom0_exec "qemu-img info --output=json '${dl}' 2>/dev/null | tr -d ' \n' | sed -n 's/.*\"virtual-size\":\([0-9]*\).*/\\1/p'" | tr -d '\r')
-        if [[ "$vsize" =~ ^[0-9]+$ ]] && (( vsize > 0 )); then
+        if [[ "$vsize" =~ ^[0-9]+$ ]] && ((vsize > 0)); then
             # One decimal place, rounded, in integer arithmetic.
             #
             # Dividing straight to GiB truncates, so a 3.5 GiB image reported as
@@ -6308,8 +6345,8 @@ deploy_import_vdi_staged() {
             # makes a carry work: 2.99 GiB becomes 30 tenths, which prints as
             # "3.0" rather than the "2.10" that rounding each part separately
             # would produce.
-            local tenths=$(( (vsize * 10 + 536870912) / 1073741824 ))
-            log_info "  converting the image to raw ($(( tenths / 10 )).$(( tenths % 10 )) GiB expanded)..."
+            local tenths=$(((vsize * 10 + 536870912) / 1073741824))
+            log_info "  converting the image to raw ($((tenths / 10)).$((tenths % 10)) GiB expanded)..."
         else
             log_info "  converting the image to raw..."
         fi
@@ -6342,10 +6379,10 @@ deploy_import_vdi_staged() {
     local staged=""
     staged=$(dom0_exec "stat -c %s '${tmp}' 2>/dev/null" | tr -d '\r')
     local staged_ok=0
-    if [[ "$staged" =~ ^[0-9]+$ ]] && (( staged >= 104857600 )); then
+    if [[ "$staged" =~ ^[0-9]+$ ]] && ((staged >= 104857600)); then
         staged_ok=1
     fi
-    if (( staged_ok == 0 )); then
+    if ((staged_ok == 0)); then
         log_error "  the staged image on the pool master is ${staged:-0} bytes."
         if [[ "$convert" == "true" ]]; then
             # The download was checksummed, so the bytes that arrived were
@@ -6392,18 +6429,18 @@ deploy_import_vdi_staged() {
         --speed-limit 1024 --speed-time 60 --max-time 3600 -T '${tmp}' \
         '${target}' 2>&1") || rc=$?
     local hops
-    hops=$(sed -n 's/.*xo-redirects=\([0-9]*\).*/\1/p' <<< "$out" | tail -1)
-    if [[ "$hops" =~ ^[0-9]+$ ]] && (( hops > 0 )); then
+    hops=$(sed -n 's/.*xo-redirects=\([0-9]*\).*/\1/p' <<<"$out" | tail -1)
+    if [[ "$hops" =~ ^[0-9]+$ ]] && ((hops > 0)); then
         log_info "  the pool master redirected the import to the host holding the SR."
     fi
-    out=$(grep -v 'xo-redirects=' <<< "$out")
-    if (( rc != 0 )) && [[ -n "$out" ]]; then
+    out=$(grep -v 'xo-redirects=' <<<"$out")
+    if ((rc != 0)) && [[ -n "$out" ]]; then
         log_error "  the pool master rejected the import:"
         printf '%s\n' "$out" | head -5 | while IFS= read -r line; do
             log_error "    ${line}"
         done
     fi
-    if (( rc == 0 )) && ! deploy_task_check "$task"; then
+    if ((rc == 0)) && ! deploy_task_check "$task"; then
         rc=1
     fi
     deploy_task_destroy "$task"
@@ -6419,7 +6456,7 @@ deploy_import_vdi_from_file() {
     local vdi="$1" path="$2"
     local remote="/tmp/xo-deploy-cidata-$$.iso"
 
-    dom0_exec "cat > '${remote}'" < "$path" || {
+    dom0_exec "cat > '${remote}'" <"$path" || {
         log_error "Could not copy the config drive to the pool master."
         return 1
     }
@@ -6442,7 +6479,7 @@ deploy_import_vdi_from_file() {
     # config drive nowhere while reporting success.
     dom0_exec "curl -sk -f -L --post301 --post302 --post303 --max-time 300 -T '${remote}' \
         '${target}'" || rc=$?
-    if (( rc == 0 )) && ! deploy_task_check "$task"; then
+    if ((rc == 0)) && ! deploy_task_check "$task"; then
         rc=1
     fi
     deploy_task_destroy "$task"
@@ -6558,8 +6595,10 @@ deploy_choose() {
     local reply
     while true; do
         echo -n "Pick a number [1-${count}]: "
-        read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
-        if [[ "$reply" =~ ^[0-9]+$ ]] && (( reply >= 1 && reply <= count )); then
+        read -t 300 -r reply </dev/tty || {
+            log_error "Input timeout"; exit 1
+        }
+        if [[ "$reply" =~ ^[0-9]+$ ]] && ((reply >= 1 && reply <= count)); then
             DEPLOY_CHOICE="${options[$((reply - 1))]%%|*}"
             return 0
         fi
@@ -6583,7 +6622,9 @@ deploy_read_validated() {
         else
             echo -n "${prompt}: "
         fi
-        read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
+        read -t 300 -r reply </dev/tty || {
+            log_error "Input timeout"; exit 1
+        }
         reply="${reply:-$default}"
         if [[ "$reply" =~ $regex ]] && { [[ -z "$validator" ]] || "$validator" "$reply"; }; then
             printf -v "$varname" '%s' "$reply"
@@ -6614,16 +6655,18 @@ netmask_to_prefix() {
             224) add=3 ;;
             192) add=2 ;;
             128) add=1 ;;
-            0)   add=0 ;;
-            *)   echo ""; return 1 ;;
+            0) add=0 ;;
+            *)
+                echo ""; return 1
+                ;;
         esac
 
         # Nothing but zeroes may follow the first non-full octet.
-        if (( ended == 1 && add != 0 )); then
+        if ((ended == 1 && add != 0)); then
             echo ""
             return 1
         fi
-        (( add < 8 )) && ended=1
+        ((add < 8)) && ended=1
 
         bits=$((bits + add))
     done
@@ -6698,18 +6741,18 @@ deploy_pin_pool_host_key() {
     local one="${DEPLOY_WORKDIR}/pool_hostkey_line"
     local line fp
 
-    if ! { : > "$pinned" && chmod 600 "$pinned"; } 2>/dev/null; then
+    if ! { : >"$pinned" && chmod 600 "$pinned"; } 2>/dev/null; then
         log_error "Could not write ${pinned}; refusing to send the host password."
         exit 1
     fi
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == \#* ]] && continue
-        printf '%s\n' "$line" > "$one"
+        printf '%s\n' "$line" >"$one"
         fp=$(ssh-keygen -lf "$one" 2>/dev/null | awk '{print $2}')
         if [[ -n "$fp" && "$fp" == "$checked_fp" ]]; then
-            printf '%s\n' "$line" >> "$pinned"
+            printf '%s\n' "$line" >>"$pinned"
         fi
-    done < "$scan"
+    done <"$scan"
     rm -f "$one"
 
     if [[ ! -s "$pinned" ]]; then
@@ -6728,7 +6771,7 @@ deploy_verify_host_key() {
     fi
 
     local scan="${DEPLOY_WORKDIR}/pool_hostkey"
-    if ! ssh-keyscan -T 10 "$POOL_MASTER_IP" > "$scan" 2>/dev/null || [[ ! -s "$scan" ]]; then
+    if ! ssh-keyscan -T 10 "$POOL_MASTER_IP" >"$scan" 2>/dev/null || [[ ! -s "$scan" ]]; then
         # A pinned fingerprint is an explicit request for enforcement, so a scan
         # that did not happen is a failure, not a warning. Returning 0 here would
         # hand the password to whatever answers on that address -- which is the
@@ -6767,7 +6810,7 @@ deploy_verify_host_key() {
     fi
 
     local fp
-    fp=$(awk '{print $2}' <<< "$fp_line")
+    fp=$(awk '{print $2}' <<<"$fp_line")
 
     if [[ -n "$expected" ]]; then
         if [[ "$fp" == "$expected" ]]; then
@@ -6831,7 +6874,7 @@ deploy_connect_pool_master() {
     deploy_read_validated "Host username" '^[a-z_][a-z0-9_-]*$' "root" HOST_USERNAME
 
     echo -n "Host password: "
-    read -rs HOST_PASSWORD < /dev/tty
+    read -rs HOST_PASSWORD </dev/tty
     echo ""
     if [[ -z "$HOST_PASSWORD" ]]; then
         log_error "Host password is required"
@@ -6895,7 +6938,7 @@ deploy_pick_sr() {
     local options=()
     while IFS= read -r line; do
         [[ -n "$line" ]] && options+=("$line")
-    done <<< "$raw"
+    done <<<"$raw"
 
     if [[ ${#options[@]} -eq 0 ]]; then
         log_error "No usable storage repositories found on this pool."
@@ -6919,7 +6962,7 @@ deploy_pick_network() {
     local options=()
     while IFS= read -r line; do
         [[ -n "$line" ]] && options+=("$line")
-    done <<< "$raw"
+    done <<<"$raw"
 
     if [[ ${#options[@]} -eq 0 ]]; then
         log_error "No networks found on this pool."
@@ -6957,15 +7000,24 @@ deploy_prompt_vm_size() {
     local size
     deploy_read_validated "Size" '^[1-4]$' "1" size
     case "$size" in
-        1) DEPLOY_VCPUS=2; DEPLOY_RAM_GB=4 ;;
-        2) DEPLOY_VCPUS=4; DEPLOY_RAM_GB=8 ;;
-        3) DEPLOY_VCPUS=8; DEPLOY_RAM_GB=16 ;;
+        1)
+            DEPLOY_VCPUS=2
+            DEPLOY_RAM_GB=4
+            ;;
+        2)
+            DEPLOY_VCPUS=4
+            DEPLOY_RAM_GB=8
+            ;;
+        3)
+            DEPLOY_VCPUS=8
+            DEPLOY_RAM_GB=16
+            ;;
         4)
             deploy_read_validated "vCPUs" '^[1-9][0-9]*$' "2" DEPLOY_VCPUS
             while true; do
                 deploy_read_validated "Memory in GB (at least ${XO_BUILD_MIN_RAM_GB})" '^[1-9][0-9]*$' \
                     "$XO_BUILD_MIN_RAM_GB" DEPLOY_RAM_GB
-                if (( DEPLOY_RAM_GB >= XO_BUILD_MIN_RAM_GB )); then
+                if ((DEPLOY_RAM_GB >= XO_BUILD_MIN_RAM_GB)); then
                     break
                 fi
                 log_warning "Vates: \"${XO_BUILD_RAM_REQUIREMENT_TEXT}\""
@@ -6989,7 +7041,7 @@ deploy_prompt_vm_specs() {
 
     while true; do
         deploy_read_validated "Disk size in GB" '^[1-9][0-9]*$' "20" DEPLOY_DISK_GB
-        if (( DEPLOY_DISK_GB >= XO_DEPLOY_MIN_DISK_GB )); then
+        if ((DEPLOY_DISK_GB >= XO_DEPLOY_MIN_DISK_GB)); then
             break
         fi
         log_warning "Disk must be at least ${XO_DEPLOY_MIN_DISK_GB} GB (the cloud image alone is 3 GB)."
@@ -7039,14 +7091,14 @@ deploy_load_pubkey() {
     # one here would not grant access -- it would install a key that silently
     # never works and send the operator hunting for the reason.
     case "${line%% *}" in
-        ssh-ed25519|ssh-rsa| \
-        ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521| \
-        sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com) ;;
+        ssh-ed25519 | ssh-rsa | \
+            ecdsa-sha2-nistp256 | ecdsa-sha2-nistp384 | ecdsa-sha2-nistp521 | \
+            sk-ssh-ed25519@openssh.com | sk-ecdsa-sha2-nistp256@openssh.com) ;;
         *) return 1 ;;
     esac
 
     local check="${DEPLOY_WORKDIR}/pubkey.check"
-    printf '%s\n' "$line" > "$check"
+    printf '%s\n' "$line" >"$check"
     if ! ssh-keygen -l -f "$check" >/dev/null 2>&1; then
         rm -f "$check"
         return 1
@@ -7066,7 +7118,7 @@ yaml_single_quote() {
 # Describe a public key for a prompt or the summary: "ed25519 SHA256:... (comment)".
 deploy_pubkey_label() {
     local line="$1" check="${DEPLOY_WORKDIR}/pubkey.label" out=""
-    printf '%s\n' "$line" > "$check"
+    printf '%s\n' "$line" >"$check"
     out=$(ssh-keygen -l -f "$check" 2>/dev/null || true)
     rm -f "$check"
     if [[ -n "$out" ]]; then
@@ -7131,7 +7183,7 @@ deploy_prompt_admin_password() {
             log_error "to ask for one. Set XO_DEPLOY_ADMIN_PASSWORD and retry."
             exit 1
         fi
-        if (( ${#XO_DEPLOY_ADMIN_PASSWORD} < XO_DEPLOY_MIN_PASSWORD_LEN )); then
+        if ((${#XO_DEPLOY_ADMIN_PASSWORD} < XO_DEPLOY_MIN_PASSWORD_LEN)); then
             log_error "XO_DEPLOY_ADMIN_PASSWORD is shorter than ${XO_DEPLOY_MIN_PASSWORD_LEN} characters."
             exit 1
         fi
@@ -7160,17 +7212,21 @@ deploy_prompt_admin_password() {
 
     local pw1 pw2
     while true; do
-        read -t 300 -rsp "Password for ${DEPLOY_ADMIN_USER}: " pw1 < /dev/tty \
-            || { log_error "Input timeout"; exit 1; }
+        read -t 300 -rsp "Password for ${DEPLOY_ADMIN_USER}: " pw1 </dev/tty \
+            || {
+                log_error "Input timeout"; exit 1
+            }
         echo ""
 
-        if (( ${#pw1} < XO_DEPLOY_MIN_PASSWORD_LEN )); then
+        if ((${#pw1} < XO_DEPLOY_MIN_PASSWORD_LEN)); then
             log_warning "Use at least ${XO_DEPLOY_MIN_PASSWORD_LEN} characters."
             continue
         fi
 
-        read -t 300 -rsp "Confirm password: " pw2 < /dev/tty \
-            || { log_error "Input timeout"; exit 1; }
+        read -t 300 -rsp "Confirm password: " pw2 </dev/tty \
+            || {
+                log_error "Input timeout"; exit 1
+            }
         echo ""
         if [[ "$pw1" != "$pw2" ]]; then
             log_warning "Passwords do not match, please try again."
@@ -7183,7 +7239,8 @@ deploy_prompt_admin_password() {
         log_error "Could not hash the password with openssl or mkpasswd."
         exit 1
     fi
-    pw1=""; pw2=""
+    pw1=""
+    pw2=""
 
     if prompt_yes_no "Also allow SSH logins with this password?"; then
         DEPLOY_ADMIN_SSH_PWAUTH="true"
@@ -7226,7 +7283,9 @@ deploy_prompt_admin_ssh_key() {
     # Offer the operator's own key rather than making them type a path.
     local default="" f
     for f in "$HOME/.ssh/id_ed25519.pub" "$HOME/.ssh/id_ecdsa.pub" "$HOME/.ssh/id_rsa.pub"; do
-        if [[ -r "$f" ]]; then default="$f"; break; fi
+        if [[ -r "$f" ]]; then
+            default="$f"; break
+        fi
     done
 
     echo ""
@@ -7244,7 +7303,9 @@ deploy_prompt_admin_ssh_key() {
         else
             echo -n "Public key file to install (empty for none): "
         fi
-        read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
+        read -t 300 -r reply </dev/tty || {
+            log_error "Input timeout"; exit 1
+        }
 
         # A bare Enter takes the offered default when there is one; "-" is the
         # escape hatch for wanting no key at all despite having one on disk.
@@ -7382,7 +7443,7 @@ deploy_prompt_xo_settings() {
     # Nothing prompts for these any more, so a bad value in the file would
     # otherwise surface as a failed install inside the VM.
     local bad=()
-    is_port "$DEPLOY_HTTP_PORT"  || bad+=("HTTP_PORT=${DEPLOY_HTTP_PORT} (must be 1-65535)")
+    is_port "$DEPLOY_HTTP_PORT" || bad+=("HTTP_PORT=${DEPLOY_HTTP_PORT} (must be 1-65535)")
     is_port "$DEPLOY_HTTPS_PORT" || bad+=("HTTPS_PORT=${DEPLOY_HTTPS_PORT} (must be 1-65535)")
     [[ "$DEPLOY_GIT_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || bad+=("GIT_BRANCH=${DEPLOY_GIT_BRANCH}")
 
@@ -7443,14 +7504,14 @@ deploy_build_config_drive() {
       - $(yaml_single_quote "$DEPLOY_USER_PUBKEY")"
     fi
 
-    cat > "${dir}/meta-data" <<EOF
+    cat >"${dir}/meta-data" <<EOF
 instance-id: ${DEPLOY_VM_NAME}-$(date +%s)
 local-hostname: ${DEPLOY_HOSTNAME}
 EOF
 
     # Match on any interface whose name starts with "e" rather than naming one:
     # the guest may see eth0 or enX0 depending on kernel and udev version.
-    cat > "${dir}/network-config" <<EOF
+    cat >"${dir}/network-config" <<EOF
 version: 2
 ethernets:
   primary:
@@ -7492,7 +7553,7 @@ EOF
     # security patches before anything is exposed; the stock cloud image is
     # only patched to its build date. unattended-upgrades keeps it that way,
     # configured explicitly below rather than left to debconf defaults.
-    cat > "${dir}/user-data" <<EOF
+    cat >"${dir}/user-data" <<EOF
 #cloud-config
 hostname: ${DEPLOY_HOSTNAME}
 manage_etc_hosts: true
@@ -7608,7 +7669,7 @@ deploy_set_config_key() {
     if grep -qE "^${key}=" "$file"; then
         sed -i "s|^${key}=.*|${key}=${value}|" "$file"
     else
-        printf '%s=%s\n' "$key" "$value" >> "$file"
+        printf '%s=%s\n' "$key" "$value" >>"$file"
     fi
 }
 
@@ -7661,7 +7722,7 @@ deploy_edit_xo_config() {
     # string as one executable path would fail with "No such file" on exactly
     # the values that pass a `command -v ${editor%% *}` check.
     local -a editor_cmd=()
-    [[ -n "$editor" ]] && read -r -a editor_cmd <<< "$editor"
+    [[ -n "$editor" ]] && read -r -a editor_cmd <<<"$editor"
 
     if [[ ${#editor_cmd[@]} -eq 0 ]] || ! command -v "${editor_cmd[0]}" >/dev/null 2>&1; then
         local candidate
@@ -7688,7 +7749,7 @@ deploy_edit_xo_config() {
     # created on the pool yet, so an unusable edit can still be sent back.
     local http https branch invalid=() bad
     while true; do
-        "${editor_cmd[@]}" "$DEPLOY_XO_CONFIG" < /dev/tty || {
+        "${editor_cmd[@]}" "$DEPLOY_XO_CONFIG" </dev/tty || {
             log_warning "The editor exited with an error; keeping the config as generated."
             return 0
         }
@@ -7698,7 +7759,7 @@ deploy_edit_xo_config() {
         https=$(deploy_config_value "$DEPLOY_XO_CONFIG" HTTPS_PORT)
         branch=$(deploy_config_value "$DEPLOY_XO_CONFIG" GIT_BRANCH)
 
-        is_port "$http"  || invalid+=("HTTP_PORT=${http:-<missing>} (must be 1-65535)")
+        is_port "$http" || invalid+=("HTTP_PORT=${http:-<missing>} (must be 1-65535)")
         is_port "$https" || invalid+=("HTTPS_PORT=${https:-<missing>} (must be 1-65535)")
         [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]] || invalid+=("GIT_BRANCH=${branch:-<missing>}")
 
@@ -7929,7 +7990,7 @@ deploy_wait_for_guest() {
     # exposure is an attacker already at the address when we first connect,
     # which shows up as an IP conflict the operator can see.
     local known_hosts="${DEPLOY_WORKDIR}/guest_known_hosts"
-    : > "$known_hosts"
+    : >"$known_hosts"
     chmod 600 "$known_hosts"
 
     local ssh_opts=(
@@ -7947,19 +8008,19 @@ deploy_wait_for_guest() {
 
     local waited=0
     local limit=600
-    while (( waited < limit )); do
+    while ((waited < limit)); do
         if ssh "${ssh_opts[@]}" "${DEPLOY_ADMIN_USER}@${DEPLOY_IP}" true 2>/dev/null; then
             log_success "SSH is up on ${DEPLOY_IP}"
             break
         fi
         sleep 10
         waited=$((waited + 10))
-        if (( waited % 60 == 0 )); then
+        if ((waited % 60 == 0)); then
             log_info "  still waiting... (${waited}s)"
         fi
     done
 
-    if (( waited >= limit )); then
+    if ((waited >= limit)); then
         log_error "The VM did not become reachable at ${DEPLOY_IP} within ${limit}s."
         log_error "Check its console in XO Lite or XCP-ng Center and verify the network settings."
         exit 1
@@ -8518,7 +8579,8 @@ deploy_guest_clone_url() {
 
     if [[ "$url" != *"://"* && "$url" == *@*:* ]]; then
         # scp-style SSH remote: user@host:path
-        host="${url#*@}"; host="${host%%:*}"
+        host="${url#*@}"
+        host="${host%%:*}"
         path="${url#*:}"
         url="https://${host}/${path}"
     elif [[ "$url" == ssh://* || "$url" == git+ssh://* || "$url" == git://* ]]; then
@@ -8526,7 +8588,7 @@ deploy_guest_clone_url() {
         rest="${rest#*@}"
         host="${rest%%/*}"
         path="${rest#*/}"
-        host="${host%%:*}"          # drop any port; the HTTPS one differs anyway
+        host="${host%%:*}" # drop any port; the HTTPS one differs anyway
         url="https://${host}/${path}"
     fi
 
@@ -8577,7 +8639,9 @@ deploy_xo_vm() {
         exit 1
     fi
 
-    prompt_yes_no "Continue?" || { log_info "Deploy cancelled."; return 0; }
+    prompt_yes_no "Continue?" || {
+        log_info "Deploy cancelled."; return 0
+    }
 
     DEPLOY_WORKDIR=$(mktemp -d --tmpdir xo-deploy-XXXXXX)
     chmod 700 "$DEPLOY_WORKDIR"
@@ -8636,7 +8700,9 @@ deploy_xo_vm() {
     echo "  Clone into:   ${DEPLOY_REPO_DIR}"
     echo "  XO config:    from ${DEPLOY_CONFIG_BASE_LABEL}"
     echo ""
-    prompt_yes_no "Create this VM?" || { log_info "Deploy cancelled."; return 0; }
+    prompt_yes_no "Create this VM?" || {
+        log_info "Deploy cancelled."; return 0
+    }
 
     deploy_build_config_drive
     deploy_create_vm
@@ -8758,8 +8824,8 @@ cleanup_xo() {
             echo ""
             if prompt_yes_no "Also delete system user '${SERVICE_USER}'?"; then
                 log_info "Removing service user: ${SERVICE_USER}..."
-                run_cmd sudo userdel -r "$SERVICE_USER" 2>/dev/null || \
-                    run_cmd sudo userdel "$SERVICE_USER" 2>/dev/null || true
+                run_cmd sudo userdel -r "$SERVICE_USER" 2>/dev/null \
+                    || run_cmd sudo userdel "$SERVICE_USER" 2>/dev/null || true
             fi
         fi
     fi
@@ -8893,7 +8959,7 @@ adjust_xo_memory() {
         log_info "Non-interactive: using suggested heap size ${heap_mb} MB"
     else
         local input
-        read -rp "Heap size in MB [${suggested}]: " input < /dev/tty
+        read -rp "Heap size in MB [${suggested}]: " input </dev/tty
         heap_mb="${input:-$suggested}"
     fi
 
@@ -9054,10 +9120,10 @@ show_status() {
                 echo "  Present (${cert_file}), but its expiry date could not be parsed."
             else
                 now_epoch=$(date +%s)
-                days_left=$(( (end_epoch - now_epoch) / 86400 ))
-                if (( days_left < 0 )); then
-                    echo "  EXPIRED $(( -days_left )) day(s) ago (${cert_file})."
-                elif (( days_left < 30 )); then
+                days_left=$(((end_epoch - now_epoch) / 86400))
+                if ((days_left < 0)); then
+                    echo "  EXPIRED $((-days_left)) day(s) ago (${cert_file})."
+                elif ((days_left < 30)); then
                     echo "  Expires in ${days_left} day(s) (${cert_file}) -- run --reconfigure soon."
                 else
                     echo "  Valid for ${days_left} more day(s)."
@@ -9253,7 +9319,7 @@ ts_check_pin() {
 # failover one host has to run the VMs of both.
 ts_dom0_required_mib() {
     local vms="$1"
-    echo $(( (1024 + 16 * vms) * 130 / 100 ))
+    echo $(((1024 + 16 * vms) * 130 / 100))
 }
 
 # True when `twinstor status` output says the pair is healthy and this host is
@@ -9262,8 +9328,8 @@ ts_dom0_required_mib() {
 # ("health: healthy", "● healthy:"). "unhealthy" matches none of them.
 ts_status_ok() {
     local text="$1"
-    grep -qiE '(^|[^[:alnum:]_])health:?[[:space:]]+healthy([[:space:]]|$)|●[[:space:]]*healthy' <<< "$text" || return 1
-    grep -qiE '(^|[^[:alnum:]_])readiness:?[[:space:]]+ready([[:space:]]|$)' <<< "$text"
+    grep -qiE '(^|[^[:alnum:]_])health:?[[:space:]]+healthy([[:space:]]|$)|●[[:space:]]*healthy' <<<"$text" || return 1
+    grep -qiE '(^|[^[:alnum:]_])readiness:?[[:space:]]+ready([[:space:]]|$)' <<<"$text"
 }
 
 # Hide the CHAP password from anything printed: the one this run generated,
@@ -9290,7 +9356,7 @@ ts_new_chap_password() {
 # True when `twinstor setup --help` text mentions this flag.
 ts_help_has_flag() {
     local help="$1" flag="$2"
-    grep -qE -- "(^|[^[:alnum:]_-])${flag}([^[:alnum:]_-]|$)" <<< "$help"
+    grep -qE -- "(^|[^[:alnum:]_-])${flag}([^[:alnum:]_-]|$)" <<<"$help"
 }
 
 # The flags scripted setup needs, all documented by Vates for
@@ -9309,7 +9375,7 @@ ts_upgrade_notes() {
     local fmaj="${from%%.*}" frest="${from#*.}"
     local fmin="${frest%%.*}"
     local tmin
-    tmin=$(cut -d. -f2 <<< "$to")
+    tmin=$(cut -d. -f2 <<<"$to")
     if [[ "$fmaj" == "0" && "$fmin" -le 6 && "$tmin" -ge 7 ]]; then
         echo "From 0.6.x to 0.7.x: upgrade the two hosts back to back, with no network work in between."
         echo "  Fate-shared freeze mode starts once both hosts run 0.7.0 or later, and it turns the pool's"
@@ -9410,14 +9476,14 @@ ts_pin_host_key() {
     local pinned="${DEPLOY_WORKDIR}/known_hosts_${ip}"
     local one="${DEPLOY_WORKDIR}/hostkey_line_${ip}"
 
-    if ! ssh-keyscan -T 10 "$ip" > "$scan" 2>/dev/null || [[ ! -s "$scan" ]]; then
+    if ! ssh-keyscan -T 10 "$ip" >"$scan" 2>/dev/null || [[ ! -s "$scan" ]]; then
         log_error "Could not read the SSH host key of ${ip}. Check that it is reachable on port 22."
         return 1
     fi
     local fp_line fp
     fp_line=$(ssh-keygen -lf "$scan" 2>/dev/null | grep -i 'ED25519' | head -1) || true
     [[ -n "$fp_line" ]] || fp_line=$(ssh-keygen -lf "$scan" 2>/dev/null | head -1)
-    fp=$(awk '{print $2}' <<< "$fp_line")
+    fp=$(awk '{print $2}' <<<"$fp_line")
     if [[ -z "$fp" ]]; then
         log_error "Could not fingerprint the host key of ${ip}."
         return 1
@@ -9436,14 +9502,14 @@ ts_pin_host_key() {
         return 1
     fi
 
-    : > "$pinned" && chmod 600 "$pinned"
+    : >"$pinned" && chmod 600 "$pinned"
     local line lfp
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == \#* ]] && continue
-        printf '%s\n' "$line" > "$one"
+        printf '%s\n' "$line" >"$one"
         lfp=$(ssh-keygen -lf "$one" 2>/dev/null | awk '{print $2}')
-        [[ "$lfp" == "$fp" ]] && printf '%s\n' "$line" >> "$pinned"
-    done < "$scan"
+        [[ "$lfp" == "$fp" ]] && printf '%s\n' "$line" >>"$pinned"
+    done <"$scan"
     rm -f "$one"
     if [[ ! -s "$pinned" ]]; then
         log_error "Could not pin the checked host key of ${ip}."
@@ -9480,14 +9546,19 @@ ts_discover_hosts() {
         done' | tr -d '\r')
     master_uuid=$(dom0_xe "pool-list params=master --minimal")
 
-    TS_HOST_UUIDS=(); TS_HOST_NAMES=(); TS_HOST_IPS=(); TS_MASTER_IDX=0
+    TS_HOST_UUIDS=()
+    TS_HOST_NAMES=()
+    TS_HOST_IPS=()
+    TS_MASTER_IDX=0
     local u n a i=0
     while IFS='|' read -r u n a; do
         [[ -n "$u" ]] || continue
-        TS_HOST_UUIDS+=("$u"); TS_HOST_NAMES+=("$n"); TS_HOST_IPS+=("$a")
+        TS_HOST_UUIDS+=("$u")
+        TS_HOST_NAMES+=("$n")
+        TS_HOST_IPS+=("$a")
         [[ "$u" == "$master_uuid" ]] && TS_MASTER_IDX=$i
         i=$((i + 1))
-    done <<< "$raw"
+    done <<<"$raw"
 
     if [[ ${#TS_HOST_UUIDS[@]} -eq 0 ]]; then
         log_error "Could not read the pool's hosts."
@@ -9570,7 +9641,9 @@ ts_connect_pool() {
 ts_typed_confirm() {
     local prompt="$1" expected="$2" reply
     echo -n "${prompt} "
-    read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
+    read -t 300 -r reply </dev/tty || {
+        log_error "Input timeout"; exit 1
+    }
     [[ "$reply" == "$expected" ]]
 }
 
@@ -9613,7 +9686,7 @@ ts_require_installed() {
 # Arguments: ip, timeout in seconds. Returns 1 on timeout.
 ts_wait_healthy() {
     local ip="$1" limit="${2:-1200}" waited=0 out
-    while (( waited < limit )); do
+    while ((waited < limit)); do
         out=$(ts_exec "$ip" "twinstor status --plain" 2>&1 | tr -d '\r') || true
         if ts_status_ok "$out"; then
             return 0
@@ -9640,7 +9713,7 @@ TS_FACTS_EOF
 # Print a fact from ts_host_facts_script output.
 ts_fact() {
     local facts="$1" key="$2"
-    sed -n "s/^${key}=//p" <<< "$facts" | head -1
+    sed -n "s/^${key}=//p" <<<"$facts" | head -1
 }
 
 # Shell function, for a host: print the most stable /dev/disk/by-id name for a
@@ -9726,9 +9799,9 @@ ts_pick_device() {
     local opts=() dev size byid model serial kind gib
     while IFS='|' read -r dev size byid model serial kind; do
         [[ -n "$dev" ]] || continue
-        gib=$(( size / 1073741824 ))
+        gib=$((size / 1073741824))
         opts+=("${byid}|${kind}  ${dev}  ${gib} GiB  ${model}  serial ${serial}  (${byid})")
-    done <<< "$raw"
+    done <<<"$raw"
     opts+=("__manual__|Type a device path (partition, md-RAID array, or ZFS zvol)")
 
     deploy_choose "Which disk or partition should hold the data on $(ts_host_label "$idx")?" "${opts[@]}"
@@ -9781,7 +9854,7 @@ byid \"\$1\"" "$TS_PICKED_DEVICE" 2>/dev/null | tr -d '\r' | head -1) || stable=
 ts_count_vms() {
     local n
     n=$(dom0_xe "vm-list is-control-domain=false is-a-template=false is-a-snapshot=false params=uuid --minimal" 2>/dev/null) || n=""
-    if [[ -z "$n" ]]; then echo 0; else tr ',' '\n' <<< "$n" | grep -c .; fi
+    if [[ -z "$n" ]]; then echo 0; else tr ',' '\n' <<<"$n" | grep -c .; fi
 }
 
 # Read-only checks before anything is installed. Stops with a clear message on
@@ -9791,11 +9864,11 @@ ts_preflight() {
     log_info "Checking the pool (nothing is changed)..."
     local i n=${#TS_HOST_IPS[@]}
 
-    if (( n > 2 )); then
+    if ((n > 2)); then
         log_error "This pool has ${n} hosts. TwinStor is for exactly two."
         return 1
     fi
-    if (( n < 2 )); then
+    if ((n < 2)); then
         ts_offer_pool_join || return 1
         n=${#TS_HOST_IPS[@]}
     fi
@@ -9858,8 +9931,8 @@ ts_preflight() {
     vms=$(ts_count_vms)
     need=$(ts_dom0_required_mib "$vms")
     for ((i = 0; i < n; i++)); do
-        have=$(( $(ts_fact "${FACTS[$i]}" mem_kb) / 1024 ))
-        if (( have < need )); then
+        have=$(($(ts_fact "${FACTS[$i]}" mem_kb) / 1024))
+        if ((have < need)); then
             log_warning "$(ts_host_label "$i"): dom0 has ${have} MiB; Vates' rule of thumb for ${vms} VM(s) is ${need} MiB"
             log_warning "  (1 GiB + 16 MiB per VM + 30%, counting the VMs of both hosts)."
             ts_offer_dom0_memory "$i" "$need" || true
@@ -9917,7 +9990,7 @@ ts_offer_pool_join() {
     echo "  This asks for the host's CURRENT root password; the pool master's password replaces it."
     echo -n "Current root password of ${ip}: "
     local cur
-    read -rs cur < /dev/tty
+    read -rs cur </dev/tty
     echo ""
     if ! ts_typed_confirm "Type JOIN to join ${ip} to this pool:" "JOIN"; then
         log_info "Cancelled."
@@ -9931,18 +10004,18 @@ ts_offer_pool_join() {
 xe pool-join master-address=$(printf '%q' "$POOL_MASTER_IP") master-username=$(printf '%q' "$HOST_USERNAME") master-password=$(printf '%q' "$HOST_PASSWORD")
 JOIN_EOF
     cur=""
-    if (( rc != 0 )); then
+    if ((rc != 0)); then
         log_error "The pool join failed (exit ${rc})."
         return 1
     fi
     log_info "Waiting for the pool to list the new host..."
     local tries=0
-    while (( tries < 30 )); do
-        ts_discover_hosts 2>/dev/null && (( ${#TS_HOST_IPS[@]} == 2 )) && break
+    while ((tries < 30)); do
+        ts_discover_hosts 2>/dev/null && ((${#TS_HOST_IPS[@]} == 2)) && break
         sleep 10
         tries=$((tries + 1))
     done
-    if (( ${#TS_HOST_IPS[@]} != 2 )); then
+    if ((${#TS_HOST_IPS[@]} != 2)); then
         log_error "The pool did not show a second host in time."
         return 1
     fi
@@ -9986,10 +10059,10 @@ ts_install_bundle() {
     log_info "Installing TwinStor ${TWINSTOR_VERSION} on $(ts_host_label "$idx")..."
     ts_exec_script "${TS_HOST_IPS[$idx]}" "$(ts_install_script)" \
         "$TWINSTOR_VERSION" "$(ts_bundle_url)" "$TWINSTOR_SHA256" 2>&1 | tr -d '\r' || rc=${PIPESTATUS[0]}
-    if (( rc != 0 )); then
+    if ((rc != 0)); then
         case "$rc" in
             23) log_error "The bundle did not match the published SHA-256 and was deleted. Nothing was installed." ;;
-            *)  log_error "The install on $(ts_host_label "$idx") failed (exit ${rc})." ;;
+            *) log_error "The install on $(ts_host_label "$idx") failed (exit ${rc})." ;;
         esac
         return 1
     fi
@@ -10030,7 +10103,9 @@ ts_ask_ping_targets() {
     local reply targets="" t
     echo "" >&2
     echo -n "Extra tie-breaker IP addresses, separated by spaces (blank for none): " >&2
-    read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
+    read -t 300 -r reply </dev/tty || {
+        log_error "Input timeout"; exit 1
+    }
     for t in $reply; do
         if ! is_ipv4 "$t"; then
             log_warning "Skipping '${t}': not an IPv4 address." >&2
@@ -10121,7 +10196,7 @@ ts_run_setup_scripted() {
     local log0="${DEPLOY_WORKDIR}/setup_host0.log"
 
     log_info "Starting setup on $(ts_host_label 0). Setup erases ${TS_DEVICES[0]} there..."
-    ts_exec "$ip0" "$(ts_setup_command 0)" > "$log0" 2>&1 &
+    ts_exec "$ip0" "$(ts_setup_command 0)" >"$log0" 2>&1 &
     local pid0=$!
 
     log_info "Waiting for $(ts_host_label 0) to be ready for the second host (this can take hours for a large disk)..."
@@ -10131,16 +10206,16 @@ ts_run_setup_scripted() {
             wait "$pid0" || true
             log_error "Setup on $(ts_host_label 0) stopped before it was ready for the second host:"
             echo ""
-            tr -d '\r' < "$log0" | ts_redact
+            tr -d '\r' <"$log0" | ts_redact
             return 1
         fi
         sleep 5
         waited=$((waited + 5))
-        if (( waited - shown >= 60 )); then
+        if ((waited - shown >= 60)); then
             shown=$waited
             log_info "  still setting up $(ts_host_label 0) ($((waited / 60)) min)..."
         fi
-        if (( waited > 43200 )); then
+        if ((waited > 43200)); then
             kill "$pid0" 2>/dev/null || true
             log_error "Setup on $(ts_host_label 0) did not get ready within 12 hours."
             return 1
@@ -10151,7 +10226,7 @@ ts_run_setup_scripted() {
     log_info "Running setup on $(ts_host_label 1). Setup erases ${TS_DEVICES[1]} there..."
     local rc=0
     ts_exec "$ip1" "$(ts_setup_command 1)" 2>&1 | tr -d '\r' | ts_redact || rc=${PIPESTATUS[0]}
-    if (( rc != 0 )); then
+    if ((rc != 0)); then
         log_error "Setup on $(ts_host_label 1) ended with exit ${rc}."
         kill "$pid0" 2>/dev/null || true
         return 1
@@ -10161,8 +10236,8 @@ ts_run_setup_scripted() {
     local rc0=0
     wait "$pid0" || rc0=$?
     echo ""
-    tr -d '\r' < "$log0" | ts_redact
-    if (( rc0 != 0 )); then
+    tr -d '\r' <"$log0" | ts_redact
+    if ((rc0 != 0)); then
         log_error "Setup on $(ts_host_label 0) ended with exit ${rc0}."
         return 1
     fi
@@ -10202,7 +10277,7 @@ ts_run_setup_attended() {
     fi
     local rc=0
     ts_exec_tty "${TS_HOST_IPS[0]}" "twinstor setup" || rc=$?
-    if (( rc != 0 )); then
+    if ((rc != 0)); then
         log_warning "The wizard on $(ts_host_label 0) ended with exit ${rc}."
     fi
     echo ""
@@ -10242,7 +10317,7 @@ ts_verify_deploy() {
         fi
     done
     ts_each_host "twinstor status"
-    if (( bad )); then
+    if ((bad)); then
         log_error "Run Status again later, and 'twinstor doctor' on the host that is not ready."
         return 1
     fi
@@ -10256,8 +10331,8 @@ ts_check_ha() {
     echo ""
     echo "Pool HA:"
     echo "$out" | sed 's/^/  /'
-    enabled=$(sed -n 's/^ha-enabled[^:]*: *//p' <<< "$out" | head -1)
-    tolerate=$(sed -n 's/^ha-host-failures-to-tolerate[^:]*: *//p' <<< "$out" | head -1)
+    enabled=$(sed -n 's/^ha-enabled[^:]*: *//p' <<<"$out" | head -1)
+    tolerate=$(sed -n 's/^ha-host-failures-to-tolerate[^:]*: *//p' <<<"$out" | head -1)
     if [[ "$enabled" != "true" ]]; then
         log_warning "Pool HA is not enabled. Setup normally enables it."
     fi
@@ -10496,7 +10571,7 @@ ts_op_support_bundle() {
             echo "$out"
             continue
         }
-        if ts_exec "${TS_HOST_IPS[$i]}" "cat '$remote'" > "$file" && [[ -s "$file" ]]; then
+        if ts_exec "${TS_HOST_IPS[$i]}" "cat '$remote'" >"$file" && [[ -s "$file" ]]; then
             log_success "Saved $(pwd)/${file}"
             ts_exec "${TS_HOST_IPS[$i]}" "rm -f '$remote'" >/dev/null 2>&1 || true
         else
@@ -10563,10 +10638,12 @@ twinstor_menu() {
 
     case "$action" in
         install) ts_deploy ;;
-        update)  ts_op_upgrade ;;
-        status)  ts_op_status ;;
-        bundle)  ts_op_support_bundle ;;
-        *)       log_error "Unknown TwinStor action: $action"; return 1 ;;
+        update) ts_op_upgrade ;;
+        status) ts_op_status ;;
+        bundle) ts_op_support_bundle ;;
+        *)
+            log_error "Unknown TwinStor action: $action"; return 1
+            ;;
     esac
 }
 
@@ -10649,7 +10726,7 @@ xs_valid_name() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._\ -]{0,62}$ ]]; }
 # Wait for xapi to answer again after a toolstack restart. Arguments: seconds.
 xs_wait_xapi() {
     local limit="${1:-180}" waited=0
-    while (( waited < limit )); do
+    while ((waited < limit)); do
         if dom0_exec "xe host-list params=uuid --minimal" >/dev/null 2>&1; then
             return 0
         fi
@@ -10670,15 +10747,15 @@ xs_pick_disks() {
     while IFS='|' read -r dev size byid model serial kind; do
         [[ -n "$dev" ]] || continue
         devs+=("$byid")
-        labels+=("${kind}  ${dev}  $(( size / 1073741824 )) GiB  ${model}  serial ${serial}  (${byid})")
-    done <<< "$raw"
+        labels+=("${kind}  ${dev}  $((size / 1073741824)) GiB  ${model}  serial ${serial}  (${byid})")
+    done <<<"$raw"
 
     while true; do
         local opts=() j c skip
         for j in "${!devs[@]}"; do
             skip=0
             for c in ${chosen[@]+"${chosen[@]}"}; do [[ "$c" == "${devs[$j]}" ]] && skip=1; done
-            (( skip )) && continue
+            ((skip)) && continue
             opts+=("${devs[$j]}|${labels[$j]}")
         done
         if [[ ${#chosen[@]} -eq 0 ]]; then
@@ -10699,11 +10776,11 @@ xs_preflight() {
     log_info "Checking the pool (nothing is changed)..."
     local n=${#TS_HOST_IPS[@]} i
 
-    if (( n < 3 )); then
+    if ((n < 3)); then
         log_error "This pool has ${n} host(s). XOSTOR needs at least 3: DRBD quorum needs three reachable machines."
         return 1
     fi
-    if (( n > 7 )); then
+    if ((n > 7)); then
         log_error "This pool has ${n} hosts. XOSTOR supports at most 7."
         return 1
     fi
@@ -10739,8 +10816,8 @@ xs_preflight() {
             return 1
         fi
         mem_kb=$(ts_exec "${TS_HOST_IPS[$i]}" "awk '/^MemTotal:/{print \$2}' /proc/meminfo" 2>/dev/null | tr -d '\r') || mem_kb=0
-        if (( ${mem_kb:-0} < 16 * 1024 * 1024 )); then
-            log_warning "$(ts_host_label "$i") has $(( ${mem_kb:-0} / 1048576 )) GiB RAM. XCP-ng says dom0 needs about 16 GiB for ~100 volumes; LINSTOR can use a lot."
+        if ((${mem_kb:-0} < 16 * 1024 * 1024)); then
+            log_warning "$(ts_host_label "$i") has $((${mem_kb:-0} / 1048576)) GiB RAM. XCP-ng says dom0 needs about 16 GiB for ~100 volumes; LINSTOR can use a lot."
         fi
     done
 
@@ -10756,7 +10833,9 @@ xs_preflight() {
 # Pool HA must be off while the packages go in. Remember how it was set so it
 # can be put back. Sets XS_HA_WAS_ON, XS_HA_SRS and XS_HA_TIMEOUT.
 xs_ha_off() {
-    XS_HA_WAS_ON=false; XS_HA_SRS=""; XS_HA_TIMEOUT=""
+    XS_HA_WAS_ON=false
+    XS_HA_SRS=""
+    XS_HA_TIMEOUT=""
     local pool enabled
     pool=$(dom0_xe "pool-list --minimal") || return 1
     enabled=$(dom0_xe "pool-param-get uuid=${pool} param-name=ha-enabled") || enabled=""
@@ -10767,7 +10846,10 @@ xs_ha_off() {
     for v in $vdis; do
         srs+=("$(dom0_xe "vdi-param-get uuid=${v} param-name=sr-uuid" 2>/dev/null)")
     done
-    XS_HA_SRS=$(IFS=,; echo "${srs[*]:-}")
+    XS_HA_SRS=$(
+        IFS=,
+        echo "${srs[*]:-}"
+    )
     XS_HA_TIMEOUT=$(dom0_xe "pool-param-get uuid=${pool} param-name=ha-config param-key=timeout" 2>/dev/null) || XS_HA_TIMEOUT=""
 
     echo ""
@@ -10779,7 +10861,9 @@ xs_ha_off() {
         return 1
     fi
     prompt_yes_no "Turn pool HA off now?" || return 1
-    dom0_xe "pool-ha-disable" >/dev/null || { log_error "Could not turn HA off."; return 1; }
+    dom0_xe "pool-ha-disable" >/dev/null || {
+        log_error "Could not turn HA off."; return 1
+    }
     XS_HA_WAS_ON=true
 }
 
@@ -10826,7 +10910,9 @@ xs_do_install() {
         log_info "Restarting the toolstack on $(ts_host_label "$i")..."
         ts_exec "${TS_HOST_IPS[$i]}" "xe-toolstack-restart" >/dev/null 2>&1 || true
         if [[ $i -eq $TS_MASTER_IDX ]]; then
-            xs_wait_xapi 180 || { log_error "The pool master did not come back after the toolstack restart."; return 1; }
+            xs_wait_xapi 180 || {
+                log_error "The pool master did not come back after the toolstack restart."; return 1
+            }
         fi
     done
 
@@ -10856,13 +10942,14 @@ xs_do_install() {
         xs_rollback_vgs
         return 1
     }
-    XS_SR_UUID=$(tail -1 <<< "$out")
+    XS_SR_UUID=$(tail -1 <<<"$out")
     log_success "Created ${XS_SR_NAME} (${XS_SR_UUID})."
 }
 
 xs_op_install() {
     local n i
-    XS_DISKS=(); XS_VG_MADE=()
+    XS_DISKS=()
+    XS_VG_MADE=()
     xs_preflight || return 1
     n=${#TS_HOST_IPS[@]}
 
@@ -10872,8 +10959,12 @@ xs_op_install() {
     echo "    has not been run on a real pool. Use a lab pool."
     echo -n "  Type yes to go on: "
     local reply
-    read -t 300 -r reply < /dev/tty || { log_error "Input timeout"; exit 1; }
-    [[ "$reply" == "yes" ]] || { log_info "Cancelled."; return 0; }
+    read -t 300 -r reply </dev/tty || {
+        log_error "Input timeout"; exit 1
+    }
+    [[ "$reply" == "yes" ]] || {
+        log_info "Cancelled."; return 0
+    }
 
     deploy_choose "Provisioning" \
         "thin|Thin (LVM thin pool; snapshots, space used on demand)" \
@@ -10883,18 +10974,18 @@ xs_op_install() {
     for ((i = 0; i < n; i++)); do xs_pick_disks "$i"; done
     local with_disks=0
     for ((i = 0; i < n; i++)); do [[ -n "${XS_DISKS[$i]:-}" ]] && with_disks=$((with_disks + 1)); done
-    if (( with_disks == 0 )); then
+    if ((with_disks == 0)); then
         log_error "No disk was chosen on any host."
         return 1
     fi
 
     local ropts=() r
     for r in 1 2 3; do
-        (( r <= with_disks )) && ropts+=("${r}|${r} cop$([[ $r -eq 1 ]] && echo y || echo ies) of every volume")
+        ((r <= with_disks)) && ropts+=("${r}|${r} cop$([[ $r -eq 1 ]] && echo y || echo ies) of every volume")
     done
     deploy_choose "Replication (cannot be changed after the SR exists)" "${ropts[@]}"
     XS_REPLICATION="$DEPLOY_CHOICE"
-    if (( XS_REPLICATION == 1 )); then
+    if ((XS_REPLICATION == 1)); then
         log_warning "Replication 1 keeps a single copy: losing one disk loses that data."
     fi
 
@@ -10906,14 +10997,16 @@ xs_op_install() {
         echo "    $(ts_host_label "$i"): ${XS_DISKS[$i]:-no disk (diskless)}"
     done
     echo "  The disks above will be ERASED."
-    ts_typed_confirm "Type WIPE to erase them and continue:" "WIPE" || { log_info "Cancelled. Nothing was changed."; return 0; }
+    ts_typed_confirm "Type WIPE to erase them and continue:" "WIPE" || {
+        log_info "Cancelled. Nothing was changed."; return 0
+    }
 
     xs_ha_off || return 1
     local rc=0
     xs_do_install || rc=$?
     xs_ha_restore
 
-    if (( rc != 0 )); then
+    if ((rc != 0)); then
         log_error "XOSTOR setup did not finish. Packages that were installed stay installed."
         return 1
     fi
@@ -10945,8 +11038,10 @@ xostor_menu() {
 
     case "$action" in
         install) xs_op_install ;;
-        status)  xs_op_status ;;
-        *)       log_error "Unknown XOSTOR action: $action"; return 1 ;;
+        status) xs_op_status ;;
+        *)
+            log_error "Unknown XOSTOR action: $action"; return 1
+            ;;
     esac
 }
 
@@ -11306,7 +11401,6 @@ TPL_DEFAULT_VCPUS=2
 # operator can change it at or after VM creation.
 TPL_STATIC_MIN_GB=1
 
-
 # The template's own disk. cloud-init's growpart expands the filesystem to fill
 # whatever the operator asks for at deploy time, so this only has to hold the
 # image.
@@ -11346,7 +11440,7 @@ TPL_AGENT_SEEN=""
 # Field n of a catalogue row, 1-indexed.
 tpl_field() {
     local row="$1" n="$2"
-    cut -d'|' -f"$n" <<< "$row"
+    cut -d'|' -f"$n" <<<"$row"
 }
 
 # True when a row is a placeholder -- a planned template with no build behind
@@ -11381,7 +11475,7 @@ tpl_next_selectable() {
     local cur="$1" step="$2" count="$3"
     local i idx=$cur
     for ((i = 0; i < count; i++)); do
-        idx=$(( (idx + step + count) % count ))
+        idx=$(((idx + step + count) % count))
         if ! tpl_is_placeholder "${TPL_CATALOG[$idx]}"; then
             printf '%s' "$idx"
             return 0
@@ -11394,7 +11488,9 @@ tpl_next_selectable() {
 tpl_row_for_key() {
     local want="$1" row
     for row in "${TPL_CATALOG[@]}"; do
-        [[ "$(tpl_field "$row" 1)" == "$want" ]] && { printf '%s\n' "$row"; return 0; }
+        [[ "$(tpl_field "$row" 1)" == "$want" ]] && {
+            printf '%s\n' "$row"; return 0
+        }
     done
     return 1
 }
@@ -12026,7 +12122,7 @@ tpl_disk_has_partition_table() {
         '$(deploy_export_url "${vdi_ref}")' \
         2>/dev/null | head -c 1024 | od -An -tx1 -v | tr -d ' \n'")
 
-    if (( ${#sig} < 1040 )); then
+    if ((${#sig} < 1040)); then
         log_warning "  could not read the disk to verify it; skipping the check."
         return 0
     fi
@@ -12089,7 +12185,6 @@ tpl_disk_supports_uefi() {
     # GUID is long enough that a false positive is not a practical concern.
     [[ "$sig" == *"${TPL_ESP_GUID_LE}"* ]]
 }
-
 
 tpl_find_tools_iso() {
     # Exact name only. Pools accumulate "Old version of guest-tools.iso"
@@ -12184,7 +12279,7 @@ tpl_build_ssh_key() {
     TPL_SSH_KEY=$(tpl_ssh_key_path)
     rm -f "${TPL_SSH_KEY}" "${TPL_SSH_KEY}.pub"
     if ! ssh-keygen -t ed25519 -N "" -C "xo template build (temporary)" \
-            -f "${TPL_SSH_KEY}" >/dev/null 2>&1; then
+        -f "${TPL_SSH_KEY}" >/dev/null 2>&1; then
         log_error "  could not generate the temporary build key at ${TPL_SSH_KEY}."
         return 1
     fi
@@ -12239,7 +12334,8 @@ tpl_build_prep_drive() {
     prep_fn=$(tpl_field "$row" 6)
 
     local dir="${DEPLOY_WORKDIR}/tpl-cidata"
-    rm -rf "$dir"; mkdir -p "$dir"
+    rm -rf "$dir"
+    mkdir -p "$dir"
 
     # A throwaway key so the build can reach the guest if it has to be
     # diagnosed. It lives under DEPLOY_WORKDIR and dies with it -- unless a
@@ -12264,14 +12360,14 @@ tpl_build_prep_drive() {
     TPL_SSH_KEY=$(tpl_ssh_key_path)
     pubkey=$(tpl_build_ssh_key) || return 1
 
-    printf 'instance-id: xo-template-build\nlocal-hostname: xo-template-build\n' > "${dir}/meta-data"
-    : > "${dir}/network-config"
+    printf 'instance-id: xo-template-build\nlocal-hostname: xo-template-build\n' >"${dir}/meta-data"
+    : >"${dir}/network-config"
 
     # The prep script is embedded rather than fetched. A build that reaches out
     # to a git host mid-run fails on an air-gapped pool and silently changes
     # behaviour when the remote does, neither of which belongs in something
     # that produces a golden image.
-    tpl_cloud_config "$user" "$prep_fn" "$pubkey" > "${dir}/user-data"
+    tpl_cloud_config "$user" "$prep_fn" "$pubkey" >"${dir}/user-data"
 
     # Rebuilt from scratch each time: the path is reused across templates, so a
     # stale ISO left in place would be attached to the next build and hand it
@@ -12289,7 +12385,7 @@ tpl_build_prep_drive() {
     # Both the status and the file, because an ISO writer that exits 0 having
     # written nothing usable would otherwise pass. This drive carries the entire
     # preparation; a build that boots without it wastes the full timeout.
-    if (( iso_rc != 0 )) || [[ ! -s "$iso" ]]; then
+    if ((iso_rc != 0)) || [[ ! -s "$iso" ]]; then
         log_error "  could not build the cloud-init drive at ${iso}."
         return 1
     fi
@@ -12310,7 +12406,7 @@ tpl_create_build_vm() {
     # error that says nothing about the catalogue row that caused it.
     local disk_gb
     disk_gb=$(tpl_field "$row" 7)
-    if [[ ! "$disk_gb" =~ ^[0-9]+$ ]] || (( disk_gb == 0 )); then
+    if [[ ! "$disk_gb" =~ ^[0-9]+$ ]] || ((disk_gb == 0)); then
         disk_gb="$TPL_DEFAULT_DISK_GB"
     fi
 
@@ -12345,7 +12441,7 @@ tpl_create_build_vm() {
 
     # A floor above the allocation would be rejected by XAPI's ordering rule,
     # so it is clamped rather than sent as configured.
-    (( TPL_STATIC_MIN_GB > TPL_DEFAULT_RAM_GB )) && static_min="$mem"
+    ((TPL_STATIC_MIN_GB > TPL_DEFAULT_RAM_GB)) && static_min="$mem"
     dom0_xe "vm-param-set uuid=${TPL_VM_UUID} VCPUs-max=${TPL_DEFAULT_VCPUS}" >/dev/null
     dom0_xe "vm-param-set uuid=${TPL_VM_UUID} VCPUs-at-startup=${TPL_DEFAULT_VCPUS}" >/dev/null
 
@@ -12535,7 +12631,7 @@ tpl_wait_for_prep() {
     # The template then seals with no guest agent installed and no machine
     # state scrubbed, which looks exactly like success.
     local starting=0
-    while (( starting < 120 )); do
+    while ((starting < 120)); do
         state=$(tpl_power_state)
         [[ "$state" == "running" ]] && break
         sleep 5
@@ -12559,7 +12655,7 @@ tpl_wait_for_prep() {
     # on it, which is also what lets the API path leave it empty.
     TPL_AGENT_SEEN=""
     local pv=""
-    while (( waited < timeout )); do
+    while ((waited < timeout)); do
         state=$(tpl_power_state)
         if [[ -z "$TPL_AGENT_SEEN" && "$state" == "running" ]]; then
             pv=$(tpl_agent_version)
@@ -12576,7 +12672,7 @@ tpl_wait_for_prep() {
             waited=$((waited - interval + 5))
         fi
         waited=$((waited + interval))
-        if (( waited % 120 == 0 )); then
+        if ((waited % 120 == 0)); then
             log_info "    still preparing (${waited}s elapsed)..."
         fi
     done
@@ -12666,9 +12762,11 @@ tpl_cleanup_failed_build() {
     # Destroys the VM and every disk that came with it.
     dom0_xe "vm-uninstall --force uuid=${TPL_VM_UUID}" >/dev/null 2>&1 || true
 
-    TPL_VM_UUID=""; TPL_ROOT_VDI=""; TPL_CIDATA_VDI=""; TPL_BUILD_STARTED="false"
+    TPL_VM_UUID=""
+    TPL_ROOT_VDI=""
+    TPL_CIDATA_VDI=""
+    TPL_BUILD_STARTED="false"
 }
-
 
 # ============================================================================
 # The API path's implementations of the build steps
@@ -12747,7 +12845,7 @@ tpl_api_await_task() {
     TPL_API_TASK_RESULT=""
     TPL_API_TASK_ERROR=""
 
-    while (( waited < timeout )); do
+    while ((waited < timeout)); do
         resp=$(tpl_api_get "tasks/${task_id}" 2>/dev/null) || true
         status=$(tpl_json_field "$resp" "status")
         case "$status" in
@@ -12758,7 +12856,7 @@ tpl_api_await_task() {
                 TPL_API_TASK_RESULT=$(printf '%s' "${resp#*\"result\"}" | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
                 return 0
                 ;;
-            failure|cancelled)
+            failure | cancelled)
                 # XO reports a failed task's reason in several shapes depending
                 # on what threw: a plain `message`, an XAPI error carried in
                 # `result` (whose `code` is the useful part -- and its `message`
@@ -12769,9 +12867,9 @@ tpl_api_await_task() {
                 if [[ -z "$TPL_API_TASK_ERROR" ]]; then
                     local result_part="${resp#*\"result\"}"
                     TPL_API_TASK_ERROR=$(tpl_json_field "$result_part" "code")
-                    [[ -n "$TPL_API_TASK_ERROR" ]] &&
-                        TPL_API_TASK_ERROR="${TPL_API_TASK_ERROR} $(printf '%s' "$result_part" |
-                            sed -n 's/.*"params"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/(\1)/p' | head -1)"
+                    [[ -n "$TPL_API_TASK_ERROR" ]] \
+                        && TPL_API_TASK_ERROR="${TPL_API_TASK_ERROR} $(printf '%s' "$result_part" \
+                            | sed -n 's/.*"params"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/(\1)/p' | head -1)"
                 fi
                 [[ -z "${TPL_API_TASK_ERROR// /}" ]] && TPL_API_TASK_ERROR="$status"
                 return 1
@@ -12890,8 +12988,8 @@ tpl_json_id_matching() {
     # One object per line, id and all, so a match has the id beside it.
     while IFS= read -r obj; do
         if printf '%s' "$obj" | grep -q "$grep_flag" -- "$pattern"; then
-            id=$(printf '%s' "$obj" |
-                sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+            id=$(printf '%s' "$obj" \
+                | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
             if [[ -n "$id" ]]; then
                 printf '%s' "$id"
                 return 0
@@ -13189,11 +13287,11 @@ tpl_api_import_image() {
             # plus the download itself, plus headroom; 4 GiB when the mirror
             # gives no size. Numeric before (( )), as there.
             local need_mb=4096 free_mb
-            if [[ -n "$dl_size" ]] && (( dl_size > 0 )); then
-                need_mb=$(( dl_size / 1048576 * 5 + 256 ))
+            if [[ -n "$dl_size" ]] && ((dl_size > 0)); then
+                need_mb=$((dl_size / 1048576 * 5 + 256))
             fi
             free_mb=$(df -BM --output=avail "$TPL_API_STAGE_DIR" 2>/dev/null | tail -1 | tr -d ' M')
-            if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < need_mb )); then
+            if [[ "$free_mb" =~ ^[0-9]+$ ]] && ((free_mb < need_mb)); then
                 log_error "  not enough free space in ${TPL_API_STAGE_BASE} to download and convert"
                 log_error "  ${url##*/}: ${free_mb} MiB free, about ${need_mb} MiB needed."
                 log_error "  Free up space there and retry (check it with: df -h ${TPL_API_STAGE_BASE}),"
@@ -13203,9 +13301,9 @@ tpl_api_import_image() {
 
             log_info "    downloading the image..."
             if ! deploy_curl_with_progress "$local_file" "$dl_size" \
-                    -fL --no-progress-meter -o "$local_file" \
-                    --retry 5 --retry-delay 3 --retry-all-errors \
-                    --speed-limit 1024 --speed-time 120 --max-time 3600 "$url"; then
+                -fL --no-progress-meter -o "$local_file" \
+                --retry 5 --retry-delay 3 --retry-all-errors \
+                --speed-limit 1024 --speed-time 120 --max-time 3600 "$url"; then
                 log_error "  could not download ${url}"
                 rm -f "$local_file"
                 return 1
@@ -13234,8 +13332,8 @@ tpl_api_import_image() {
                 # One decimal place: bash does integer division, so a 3.5 GiB
                 # image printed as "0 GiB" and read as a failed size lookup
                 # rather than as the rounding it was.
-                local tenths=$(( vsize / 107374182 ))
-                log_info "    converting it to raw ($(( tenths / 10 )).$(( tenths % 10 )) GiB expanded)..."
+                local tenths=$((vsize / 107374182))
+                log_info "    converting it to raw ($((tenths / 10)).$((tenths % 10)) GiB expanded)..."
             else
                 log_info "    converting it to raw..."
             fi
@@ -13340,7 +13438,7 @@ tpl_api_import_image() {
     resp=$(<"$resp_file")
     rm -f "$resp_file" "$converted"
 
-    if (( rc != 0 )) || [[ ! "$http_code" =~ ^2 ]]; then
+    if ((rc != 0)) || [[ ! "$http_code" =~ ^2 ]]; then
         log_error "  the image import failed (HTTP ${http_code:-none})."
         [[ -n "$resp" ]] && log_error "  ${resp}"
         return 1
@@ -13369,7 +13467,7 @@ tpl_api_import_image() {
 # Percent-encode a string for use in a query parameter.
 tpl_urlencode() {
     local s="$1" out="" c i
-    for (( i = 0; i < ${#s}; i++ )); do
+    for ((i = 0; i < ${#s}; i++)); do
         c="${s:i:1}"
         case "$c" in
             [a-zA-Z0-9.~_-]) out+="$c" ;;
@@ -13515,7 +13613,7 @@ tpl_api_create_build_vm() {
     # does not put this disk where the firmware looks.
     local vbd_resp
     if ! vbd_resp=$(tpl_api_post "vbds" "$(printf '{"VM":"%s","VDI":"%s","userdevice":"0","bootable":true,"mode":"RW"}' \
-            "$TPL_VM_UUID" "$TPL_ROOT_VDI")"); then
+        "$TPL_VM_UUID" "$TPL_ROOT_VDI")"); then
         log_error "Could not attach the imported disk to the build VM."
         [[ -n "$vbd_resp" ]] && log_error "  ${vbd_resp}"
         return 1
@@ -13531,7 +13629,7 @@ tpl_api_create_build_vm() {
 # exactly one place.
 tpl_api_vm_create_body() {
     local name="$1" template="$2" cloud_config="$3"
-    local mem_bytes=$(( TPL_DEFAULT_RAM_GB * 1024 * 1024 * 1024 ))
+    local mem_bytes=$((TPL_DEFAULT_RAM_GB * 1024 * 1024 * 1024))
     local cc_escaped
 
     # JSON-escape: backslashes, quotes, then newlines and tabs.
@@ -13656,9 +13754,9 @@ tpl_api_configure_build_vm() {
 
         case "$key" in
             cores-per-socket) rest_prop="coresPerSocket" ;;
-            vga)              rest_prop="vga" ;;
-            videoram)         rest_prop="videoram" ;;
-            *)                continue ;;
+            vga) rest_prop="vga" ;;
+            videoram) rest_prop="videoram" ;;
+            *) continue ;;
         esac
 
         # Unquoted for numbers and booleans, quoted for strings: the schema
@@ -13669,8 +13767,8 @@ tpl_api_configure_build_vm() {
         else
             body="${body:+${body},}\"${rest_prop}\":\"${value}\""
         fi
-    done < <(printf '%s' "$ssh_src" |
-        sed -n 's/.*vm-param-set uuid=[^ ]* platform:\([a-z-]*\)=\([^"]*\)".*/\1=\2/p')
+    done < <(printf '%s' "$ssh_src" \
+        | sed -n 's/.*vm-param-set uuid=[^ ]* platform:\([a-z-]*\)=\([^"]*\)".*/\1=\2/p')
 
     # Memory, as close as XO's API gets to vm-memory-limits-set.
     #
@@ -13689,7 +13787,7 @@ tpl_api_configure_build_vm() {
     # against a live pool whose own VMs run static-min far below their dynamic
     # allocation with no effect. Left as XO reports it rather than papered
     # over, and recorded here so it is known.
-    local mem_bytes=$(( TPL_DEFAULT_RAM_GB * 1024 * 1024 * 1024 ))
+    local mem_bytes=$((TPL_DEFAULT_RAM_GB * 1024 * 1024 * 1024))
     body="${body:+${body},}\"memory\":${mem_bytes},\"memoryMax\":${mem_bytes}"
     body="${body},\"memoryStaticMax\":${mem_bytes}"
 
@@ -13708,10 +13806,10 @@ tpl_api_configure_build_vm() {
     # /vms/{id} takes 36 properties and no boot policy among them. Read from
     # the SSH function for the same reason as everything above.
     local order
-    order=$(printf '%s' "$ssh_src" |
-        sed -n 's/.*HVM-boot-params:order=\([a-z]*\)".*/\1/p' | head -1)
-    [[ -n "$order" ]] &&
-        tpl_xo_cli vm.setBootOrder vm="$TPL_VM_UUID" order="$order" >/dev/null 2>&1 || true
+    order=$(printf '%s' "$ssh_src" \
+        | sed -n 's/.*HVM-boot-params:order=\([a-z]*\)".*/\1/p' | head -1)
+    [[ -n "$order" ]] \
+        && tpl_xo_cli vm.setBootOrder vm="$TPL_VM_UUID" order="$order" >/dev/null 2>&1 || true
 
     return 0
 }
@@ -13801,9 +13899,11 @@ tpl_api_cleanup_failed_build() {
     fi
     tpl_xo_cli vm.delete id="$TPL_VM_UUID" >/dev/null 2>&1 || true
 
-    TPL_VM_UUID=""; TPL_ROOT_VDI=""; TPL_CIDATA_VDI=""; TPL_BUILD_STARTED="false"
+    TPL_VM_UUID=""
+    TPL_ROOT_VDI=""
+    TPL_CIDATA_VDI=""
+    TPL_BUILD_STARTED="false"
 }
-
 
 # --- Dispatch ---------------------------------------------------------------
 #
@@ -13840,7 +13940,6 @@ tpl_create_build_vm_dispatch() {
     fi
 }
 
-
 # The guest agent's own report of the guest OS, read off the halted VM.
 #
 # Proves the preparation boot actually ran: only the agent writes this, so a
@@ -13869,8 +13968,8 @@ tpl_row_firmware() {
     local fw
     fw=$(tpl_field "$1" 8)
     case "$fw" in
-        uefi|bios) printf '%s' "$fw" ;;
-        *)         printf 'uefi' ;;
+        uefi | bios) printf '%s' "$fw" ;;
+        *) printf 'uefi' ;;
     esac
 }
 
@@ -13949,7 +14048,10 @@ tpl_build_one() {
     TPL_DESCRIPTION="${display} with cloud-init and XCP-ng guest tools. ${boots} Default login: ${user} / ${user}. Supply an SSH key or your own cloud-config at VM creation."
     TPL_VM_NAME="$name"
 
-    TPL_VM_UUID=""; TPL_ROOT_VDI=""; TPL_CIDATA_VDI=""; TPL_BUILD_STARTED="false"
+    TPL_VM_UUID=""
+    TPL_ROOT_VDI=""
+    TPL_CIDATA_VDI=""
+    TPL_BUILD_STARTED="false"
 
     # The API path hands the cloud-init document to XO, which builds the drive
     # itself, so there is no ISO to write here -- and no ISO writer needed on
@@ -14080,7 +14182,7 @@ tpl_api_prefetch_existing() {
 # Whether the picker should label a template name as already built.
 tpl_existing_label() {
     [[ "$TPL_EXISTING_KNOWN" == "true" ]] || return 1
-    grep -qxF -- "$1" <<< "$TPL_EXISTING_NAMES"
+    grep -qxF -- "$1" <<<"$TPL_EXISTING_NAMES"
 }
 
 # The template library submenu.
@@ -14161,7 +14263,7 @@ tpl_prompt_selection() {
 
             local pointer="  "
             local label="$display"
-            if (( i == cursor )); then
+            if ((i == cursor)); then
                 pointer="${M_CYAN}▸${M_RESET} "
                 label="${M_BOLD}${display}${M_RESET}"
             fi
@@ -14182,7 +14284,7 @@ tpl_prompt_selection() {
 
         echo ""
         local n_sel=0
-        for ((i = 0; i < count; i++)); do (( picked[i] == 1 )) && n_sel=$((n_sel + 1)); done
+        for ((i = 0; i < count; i++)); do ((picked[i] == 1)) && n_sel=$((n_sel + 1)); done
         printf '  %sSelected: %d%s\n' "$M_DIM" "$n_sel" "$M_RESET"
         echo ""
         printf '  %s↑↓ Navigate   SPACE Select/Deselect   ENTER Confirm   Q Back%s\n' "$M_DIM" "$M_RESET"
@@ -14200,7 +14302,7 @@ tpl_prompt_selection() {
                 # warned about: the row already says "Coming Soon...", so a
                 # message would only repeat what is on screen.
                 if ! tpl_is_placeholder "${TPL_CATALOG[$cursor]}"; then
-                    picked[$cursor]=$(( 1 - picked[cursor] ))
+                    picked[$cursor]=$((1 - picked[cursor]))
                 fi
                 ;;
             ENTER)
@@ -14229,7 +14331,7 @@ tpl_prompt_selection() {
 
     TPL_SELECTED=()
     for ((i = 0; i < count; i++)); do
-        (( picked[i] == 1 )) && TPL_SELECTED+=("${TPL_CATALOG[$i]}")
+        ((picked[i] == 1)) && TPL_SELECTED+=("${TPL_CATALOG[$i]}")
     done
 
     return 0
@@ -14319,7 +14421,6 @@ tpl_resolve_network() {
     log_info "Network: ${label:-$DEPLOY_NETWORK_UUID} (the management network)"
     return 0
 }
-
 
 # ============================================================================
 # Reaching the pool through Xen Orchestra's API
@@ -14542,7 +14643,7 @@ tpl_api_check_auth() {
     # The body goes to a file; the status comes back in a global.
     local resp_file
     resp_file=$(mktemp --tmpdir xo-api-me-XXXXXX)
-    tpl_api_request GET "users/me" "" > "$resp_file" 2>/dev/null || true
+    tpl_api_request GET "users/me" "" >"$resp_file" 2>/dev/null || true
     local resp
     resp=$(<"$resp_file")
     rm -f "$resp_file"
@@ -14551,13 +14652,13 @@ tpl_api_check_auth() {
 
     if [[ ! "${TPL_API_LAST_CODE:-}" =~ ^2 ]]; then
         case "${TPL_API_LAST_CODE:-000}" in
-            401|403)
+            401 | 403)
                 TPL_API_UNAVAILABLE_REASON="XO at ${base} rejected the token (HTTP ${TPL_API_LAST_CODE}) -- it must belong to an admin account, and tokens expire, so create a fresh one in XO and put it in ${CONFIG_FILE##*/}"
                 ;;
             404)
                 TPL_API_UNAVAILABLE_REASON="XO at ${base} has no users/me route (HTTP 404), so its REST API predates what this needs"
                 ;;
-            000|"")
+            000 | "")
                 TPL_API_UNAVAILABLE_REASON="could not reach XO -- tried ${TPL_API_TRIED:-$base} (curl exit ${TPL_API_LAST_CURL_RC:-?}). If XO is not on this machine, set XO_URL in ${CONFIG_FILE##*/}; if it is, check that xo-server is running and listening on those ports"
                 ;;
             3??)
@@ -14643,7 +14744,7 @@ tpl_api_ensure_qemu_img() {
             *) needs_convert=1 ;;
         esac
     done
-    (( needs_convert )) || return 0
+    ((needs_convert)) || return 0
 
     command -v qemu-img >/dev/null 2>&1 && return 0
 
@@ -14659,9 +14760,9 @@ tpl_api_ensure_qemu_img() {
 
     local pkg
     case "$PKG_MANAGER" in
-        apt)    pkg="qemu-utils" ;;
+        apt) pkg="qemu-utils" ;;
         zypper) pkg="qemu-tools" ;;
-        *)      pkg="qemu-img" ;;
+        *) pkg="qemu-img" ;;
     esac
 
     echo ""
@@ -14723,7 +14824,6 @@ tpl_select_build_method() {
     log_info "Using SSH to the pool master: ${TPL_API_UNAVAILABLE_REASON}."
     return 0
 }
-
 
 # Dependencies both build paths need, checked before the method is chosen.
 #
@@ -14842,8 +14942,10 @@ build_vm_templates() {
     done
     echo ""
     local prompt="Build this template?"
-    (( ${#TPL_SELECTED[@]} > 1 )) && prompt="Build these ${#TPL_SELECTED[@]} templates?"
-    prompt_yes_no "$prompt" || { log_info "Cancelled."; return 0; }
+    ((${#TPL_SELECTED[@]} > 1)) && prompt="Build these ${#TPL_SELECTED[@]} templates?"
+    prompt_yes_no "$prompt" || {
+        log_info "Cancelled."; return 0
+    }
 
     local built=0 failed=0 skipped=0
     for row in "${TPL_SELECTED[@]}"; do
@@ -14864,8 +14966,8 @@ build_vm_templates() {
     echo ""
     echo "=============================================="
     local skip_note=""
-    (( skipped > 0 )) && skip_note=", ${skipped} skipped (already on the pool)"
-    if (( failed == 0 )); then
+    ((skipped > 0)) && skip_note=", ${skipped} skipped (already on the pool)"
+    if ((failed == 0)); then
         log_success "Done. ${built} template(s) built${skip_note}."
     else
         log_warning "Done. ${built} succeeded, ${failed} failed${skip_note}."
@@ -14954,8 +15056,8 @@ MENU_TITLE="Install Xen Orchestra from Sources Setup and Update"
 # case that can be reached.
 menu_derive_layout() {
     MENU_TOTAL=${#MENU_NAMES[@]}
-    MENU_LEFT_COUNT=$(( (MENU_TOTAL + 1) / 2 ))
-    MENU_RIGHT_COUNT=$(( MENU_TOTAL - MENU_LEFT_COUNT ))
+    MENU_LEFT_COUNT=$(((MENU_TOTAL + 1) / 2))
+    MENU_RIGHT_COUNT=$((MENU_TOTAL - MENU_LEFT_COUNT))
     MENU_CENTER_COUNT=0
 }
 menu_derive_layout
@@ -15002,21 +15104,21 @@ MENU_COL_GAP=4
 # menu_compute_layout. Nothing here is a fixed dimension: the menu shrinks by
 # dropping detail (hints, branch names, the banner box, spacer rows) rather than
 # by letting lines run off the right edge.
-ML_TERM_W=80        # terminal width in columns
-ML_TERM_H=24        # terminal height in rows
-ML_CONTENT_W=84     # width of the drawn block
-ML_COL_W=42         # left column width, two-column mode only
-ML_TWO_COL=1        # 1 = two columns, 0 = single stacked column
-ML_HINTS=1          # 1 = show the dim hint text after an item name
-ML_BRANCHES=1       # 1 = show "(Branch: x)" in the header info block
-ML_BANNER=1         # 1 = boxed banner, 0 = plain one-line title
-ML_LEGEND=1         # 1 = show the key legend
-ML_BLANKS=1         # 1 = show blank spacer rows
-ML_TOO_SMALL=0      # 1 = terminal cannot fit even the minimal layout
-ML_MIN_W=0          # minimum usable width, reported when ML_TOO_SMALL=1
-ML_MIN_H=0          # minimum usable height, reported when ML_TOO_SMALL=1
-ML_INFO_LABELS=()   # header info labels, built by menu_compute_layout
-ML_INFO_VALUES=()   # header info values, matching ML_INFO_LABELS
+ML_TERM_W=80      # terminal width in columns
+ML_TERM_H=24      # terminal height in rows
+ML_CONTENT_W=84   # width of the drawn block
+ML_COL_W=42       # left column width, two-column mode only
+ML_TWO_COL=1      # 1 = two columns, 0 = single stacked column
+ML_HINTS=1        # 1 = show the dim hint text after an item name
+ML_BRANCHES=1     # 1 = show "(Branch: x)" in the header info block
+ML_BANNER=1       # 1 = boxed banner, 0 = plain one-line title
+ML_LEGEND=1       # 1 = show the key legend
+ML_BLANKS=1       # 1 = show blank spacer rows
+ML_TOO_SMALL=0    # 1 = terminal cannot fit even the minimal layout
+ML_MIN_W=0        # minimum usable width, reported when ML_TOO_SMALL=1
+ML_MIN_H=0        # minimum usable height, reported when ML_TOO_SMALL=1
+ML_INFO_LABELS=() # header info labels, built by menu_compute_layout
+ML_INFO_VALUES=() # header info values, matching ML_INFO_LABELS
 
 # Widest content width any menu screen has drawn at so far this run. A later
 # screen (e.g. the Custom Plugins picker, reusing this same code with far
@@ -15035,11 +15137,11 @@ MTRUNC=""
 # a UTF-8 locale, which matches display width for every glyph this menu uses.
 menu_truncate() {
     local s="$1" max="$2"
-    if (( max <= 0 )); then
+    if ((max <= 0)); then
         MTRUNC=""
-    elif (( ${#s} <= max )); then
+    elif ((${#s} <= max)); then
         MTRUNC="$s"
-    elif (( max == 1 )); then
+    elif ((max == 1)); then
         MTRUNC="…"
     else
         MTRUNC="${s:0:max-1}…"
@@ -15140,8 +15242,8 @@ menu_gather_info() {
         if sudo -u "$behind_owner" git -C "$menu_install_dir" fetch --quiet origin "$MENU_XO_MASTER_BRANCH" 2>/dev/null; then
             # HEAD..FETCH_HEAD = commits on master that the install doesn't have
             behind_count=$(sudo -u "$behind_owner" git -C "$menu_install_dir" rev-list --count HEAD..FETCH_HEAD 2>/dev/null) || behind_count=""
-            if [[ "$behind_count" =~ ^[0-9]+$ ]] && (( behind_count > 0 )); then
-                if (( behind_count == 1 )); then
+            if [[ "$behind_count" =~ ^[0-9]+$ ]] && ((behind_count > 0)); then
+                if ((behind_count == 1)); then
                     MENU_XO_BEHIND="1 commit behind"
                 else
                     MENU_XO_BEHIND="${behind_count} commits behind"
@@ -15176,51 +15278,55 @@ menu_compute_layout() {
     local i w wh
     local left_w=0 right_w=0 center_w=0
     local left_nh=0 right_nh=0 center_nh=0
-    for ((i=0; i<MENU_TOTAL; i++)); do
-        w=$(( 6 + ${#MENU_NAMES[i]} ))
+    for ((i = 0; i < MENU_TOTAL; i++)); do
+        w=$((6 + ${#MENU_NAMES[i]}))
         wh=$w
-        [[ -n "${MENU_HINTS[i]}" ]] && wh=$(( w + 1 + ${#MENU_HINTS[i]} ))
-        if (( i < MENU_LEFT_COUNT )); then
-            (( wh > left_w )) && left_w=$wh
-            (( w > left_nh )) && left_nh=$w
-        elif (( i < MENU_LEFT_COUNT + MENU_RIGHT_COUNT )); then
-            (( wh > right_w )) && right_w=$wh
-            (( w > right_nh )) && right_nh=$w
+        [[ -n "${MENU_HINTS[i]}" ]] && wh=$((w + 1 + ${#MENU_HINTS[i]}))
+        if ((i < MENU_LEFT_COUNT)); then
+            ((wh > left_w)) && left_w=$wh
+            ((w > left_nh)) && left_nh=$w
+        elif ((i < MENU_LEFT_COUNT + MENU_RIGHT_COUNT)); then
+            ((wh > right_w)) && right_w=$wh
+            ((w > right_nh)) && right_nh=$w
         else
-            (( wh > center_w )) && center_w=$wh
-            (( w > center_nh )) && center_nh=$w
+            ((wh > center_w)) && center_w=$wh
+            ((w > center_nh)) && center_nh=$w
         fi
     done
     local single_w=$left_w single_nh=$left_nh
-    (( right_w > single_w )) && single_w=$right_w
-    (( center_w > single_w )) && single_w=$center_w
-    (( right_nh > single_nh )) && single_nh=$right_nh
-    (( center_nh > single_nh )) && single_nh=$center_nh
+    ((right_w > single_w)) && single_w=$right_w
+    ((center_w > single_w)) && single_w=$center_w
+    ((right_nh > single_nh)) && single_nh=$right_nh
+    ((center_nh > single_nh)) && single_nh=$center_nh
 
     # Keep a column of breathing room on each side where there is room to spare
-    local avail=$(( ML_TERM_W - 2 ))
-    (( avail < 20 )) && avail=$ML_TERM_W
+    local avail=$((ML_TERM_W - 2))
+    ((avail < 20)) && avail=$ML_TERM_W
 
     # Width ladder. Two columns are preferred over one even when that costs the
     # hints, because the stacked form is four rows taller and height is the
     # scarcer resource on a default 80x24 terminal.
     local body_w
-    if (( left_w + MENU_COL_GAP + right_w <= avail )); then
-        ML_TWO_COL=1; ML_HINTS=1
-        ML_COL_W=$(( left_w + MENU_COL_GAP ))
-        body_w=$(( left_w + MENU_COL_GAP + right_w ))
-        (( center_w > body_w )) && body_w=$center_w
-    elif (( left_nh + MENU_COL_GAP + right_nh <= avail )); then
-        ML_TWO_COL=1; ML_HINTS=0
-        ML_COL_W=$(( left_nh + MENU_COL_GAP ))
-        body_w=$(( left_nh + MENU_COL_GAP + right_nh ))
-        (( center_nh > body_w )) && body_w=$center_nh
-    elif (( single_w <= avail )); then
-        ML_TWO_COL=0; ML_HINTS=1
+    if ((left_w + MENU_COL_GAP + right_w <= avail)); then
+        ML_TWO_COL=1
+        ML_HINTS=1
+        ML_COL_W=$((left_w + MENU_COL_GAP))
+        body_w=$((left_w + MENU_COL_GAP + right_w))
+        ((center_w > body_w)) && body_w=$center_w
+    elif ((left_nh + MENU_COL_GAP + right_nh <= avail)); then
+        ML_TWO_COL=1
+        ML_HINTS=0
+        ML_COL_W=$((left_nh + MENU_COL_GAP))
+        body_w=$((left_nh + MENU_COL_GAP + right_nh))
+        ((center_nh > body_w)) && body_w=$center_nh
+    elif ((single_w <= avail)); then
+        ML_TWO_COL=0
+        ML_HINTS=1
         ML_COL_W=$single_w
         body_w=$single_w
     else
-        ML_TWO_COL=0; ML_HINTS=0
+        ML_TWO_COL=0
+        ML_HINTS=0
         ML_COL_W=$single_nh
         body_w=$single_nh
     fi
@@ -15232,11 +15338,11 @@ menu_compute_layout() {
     local pass info_w=0
     for pass in 1 2; do
         local script_b="" script_mb="" xo_b="" xo_mb=""
-        if (( ML_BRANCHES )); then
-            [[ -n "$MENU_SCRIPT_BRANCH" ]]        && script_b=" (Branch: ${MENU_SCRIPT_BRANCH})"
+        if ((ML_BRANCHES)); then
+            [[ -n "$MENU_SCRIPT_BRANCH" ]] && script_b=" (Branch: ${MENU_SCRIPT_BRANCH})"
             [[ -n "$MENU_SCRIPT_MASTER_BRANCH" ]] && script_mb=" (Branch: ${MENU_SCRIPT_MASTER_BRANCH})"
-            [[ -n "$MENU_XO_BRANCH" ]]            && xo_b=" (Branch: ${MENU_XO_BRANCH})"
-            [[ -n "$MENU_XO_MASTER_BRANCH" ]]     && xo_mb=" (Branch: ${MENU_XO_MASTER_BRANCH})"
+            [[ -n "$MENU_XO_BRANCH" ]] && xo_b=" (Branch: ${MENU_XO_BRANCH})"
+            [[ -n "$MENU_XO_MASTER_BRANCH" ]] && xo_mb=" (Branch: ${MENU_XO_MASTER_BRANCH})"
         fi
         [[ -n "$MENU_XO_BEHIND" ]] && xo_mb+=" - ${MENU_XO_BEHIND}"
 
@@ -15257,62 +15363,64 @@ menu_compute_layout() {
 
         # +2 for the "⚠ " that hangs off the Master XO Commit line
         info_w=0
-        for ((i=0; i<${#ML_INFO_LABELS[@]}; i++)); do
-            w=$(( ${#ML_INFO_LABELS[i]} + 1 + ${#ML_INFO_VALUES[i]} + 2 ))
-            (( w > info_w )) && info_w=$w
+        for ((i = 0; i < ${#ML_INFO_LABELS[@]}; i++)); do
+            w=$((${#ML_INFO_LABELS[i]} + 1 + ${#ML_INFO_VALUES[i]} + 2))
+            ((w > info_w)) && info_w=$w
         done
 
-        (( info_w <= avail )) && break
-        (( pass == 1 )) && ML_BRANCHES=0
+        ((info_w <= avail)) && break
+        ((pass == 1)) && ML_BRANCHES=0
     done
 
     ML_CONTENT_W=$body_w
-    (( info_w > ML_CONTENT_W )) && ML_CONTENT_W=$info_w
-    (( ML_CONTENT_W > avail )) && ML_CONTENT_W=$avail
+    ((info_w > ML_CONTENT_W)) && ML_CONTENT_W=$info_w
+    ((ML_CONTENT_W > avail)) && ML_CONTENT_W=$avail
     # Widen to fit the title box where there is spare room, so the title is not
     # clipped merely because the item rows happen to be narrow
-    local title_w=$(( ${#MENU_TITLE} + 2 ))
-    (( title_w > ML_CONTENT_W && title_w <= avail )) && ML_CONTENT_W=$title_w
-    (( ML_CONTENT_W < 1 )) && ML_CONTENT_W=1
+    local title_w=$((${#MENU_TITLE} + 2))
+    ((title_w > ML_CONTENT_W && title_w <= avail)) && ML_CONTENT_W=$title_w
+    ((ML_CONTENT_W < 1)) && ML_CONTENT_W=1
 
     # Never draw narrower than a menu already has this run (see
     # MENU_CONTENT_W_FLOOR) unless the terminal itself can't take it.
-    (( ML_CONTENT_W < MENU_CONTENT_W_FLOOR && MENU_CONTENT_W_FLOOR <= avail )) && ML_CONTENT_W=$MENU_CONTENT_W_FLOOR
-    (( ML_CONTENT_W > MENU_CONTENT_W_FLOOR )) && MENU_CONTENT_W_FLOOR=$ML_CONTENT_W
+    ((ML_CONTENT_W < MENU_CONTENT_W_FLOOR && MENU_CONTENT_W_FLOOR <= avail)) && ML_CONTENT_W=$MENU_CONTENT_W_FLOOR
+    ((ML_CONTENT_W > MENU_CONTENT_W_FLOOR)) && MENU_CONTENT_W_FLOOR=$ML_CONTENT_W
 
     # Height ladder: shed decoration in order of how little it costs to lose.
     # Row budget = top blank + banner(3) + blank + info(5) + blank + rule +
     # blank + items + blank + rule + blank + selected + blank + legend(2).
-    local item_rows=$(( MENU_LEFT_COUNT + MENU_CENTER_COUNT ))
-    (( ML_TWO_COL == 0 )) && item_rows=$MENU_TOTAL
-    local fixed=$(( 5 + 1 + 1 + item_rows + 1 + 1 ))   # info, 2 rules, items, selected
-    local base=$(( fixed + 3 + 2 ))                    # + banner box + legend, no blanks
-    ML_BLANKS=2; ML_BANNER=1; ML_LEGEND=1
-    local needed=$(( base + 7 ))                       # all seven spacer rows
-    if (( needed > ML_TERM_H )); then
+    local item_rows=$((MENU_LEFT_COUNT + MENU_CENTER_COUNT))
+    ((ML_TWO_COL == 0)) && item_rows=$MENU_TOTAL
+    local fixed=$((5 + 1 + 1 + item_rows + 1 + 1)) # info, 2 rules, items, selected
+    local base=$((fixed + 3 + 2))                  # + banner box + legend, no blanks
+    ML_BLANKS=2
+    ML_BANNER=1
+    ML_LEGEND=1
+    local needed=$((base + 7)) # all seven spacer rows
+    if ((needed > ML_TERM_H)); then
         # Give up the outermost spacers first — the ones between sections do
         # more for legibility than the ones at the very top and bottom
         ML_BLANKS=1
-        needed=$(( base + 5 ))
+        needed=$((base + 5))
     fi
-    if (( needed > ML_TERM_H )); then
+    if ((needed > ML_TERM_H)); then
         ML_BLANKS=0
         needed=$base
     fi
-    if (( needed > ML_TERM_H )); then
+    if ((needed > ML_TERM_H)); then
         ML_BANNER=0
-        needed=$(( needed - 2 ))                       # box becomes one plain line
+        needed=$((needed - 2)) # box becomes one plain line
     fi
-    if (( needed > ML_TERM_H )); then
+    if ((needed > ML_TERM_H)); then
         ML_LEGEND=0
-        needed=$(( needed - 2 ))
+        needed=$((needed - 2))
     fi
 
     # Nothing left to shed. Report the floor instead of drawing a broken screen.
-    ML_MIN_W=$(( single_nh + 2 ))
-    ML_MIN_H=$(( fixed + 1 ))
+    ML_MIN_W=$((single_nh + 2))
+    ML_MIN_H=$((fixed + 1))
     ML_TOO_SMALL=0
-    if (( needed > ML_TERM_H || ML_TERM_W < single_nh )); then
+    if ((needed > ML_TERM_H || ML_TERM_W < single_nh)); then
         ML_TOO_SMALL=1
     fi
 }
@@ -15325,16 +15433,16 @@ menu_render_item() {
     local idx=$1 max_w=$2
     local name="${MENU_NAMES[$idx]}"
     local hint=""
-    (( ML_HINTS )) && hint="${MENU_HINTS[$idx]}"
+    ((ML_HINTS)) && hint="${MENU_HINTS[$idx]}"
 
     # "▸ " (2) + "[ ]" (3) + " " (1) leaves max_w - 6 for the name and hint
     local text="$name"
     [[ -n "$hint" ]] && text="${name} ${hint}"
-    local avail=$(( max_w - 6 ))
-    if (( ${#text} > avail )); then
+    local avail=$((max_w - 6))
+    if ((${#text} > avail)); then
         # Drop the hint before truncating the name — a clipped name is harder to
         # act on than a missing parenthetical
-        if [[ -n "$hint" ]] && (( ${#name} <= avail )); then
+        if [[ -n "$hint" ]] && ((${#name} <= avail)); then
             hint=""
             text="$name"
         else
@@ -15358,7 +15466,7 @@ menu_render_item() {
     fi
     [[ -n "$hint" ]] && MITEM="${MITEM} ${M_DIM}${hint}${M_RESET}"
 
-    MITEM_W=$(( 6 + ${#text} ))
+    MITEM_W=$((6 + ${#text}))
 }
 
 # Draw the full menu screen
@@ -15371,7 +15479,7 @@ draw_menu() {
     # Move cursor to home position (overwrite in place, no flicker)
     _buf+=$'\033[H'
 
-    if (( ML_TOO_SMALL )); then
+    if ((ML_TOO_SMALL)); then
         # Kept short and clipped to the terminal: a wrapped "too small" notice
         # would be its own instance of the problem it is reporting
         menu_truncate "Terminal too small" "$ML_TERM_W"
@@ -15385,18 +15493,18 @@ draw_menu() {
 
     local content_width=$ML_CONTENT_W
     local margin=0
-    (( ML_TERM_W > content_width )) && margin=$(( (ML_TERM_W - content_width) / 2 ))
+    ((ML_TERM_W > content_width)) && margin=$(((ML_TERM_W - content_width) / 2))
     local pad=""
-    (( margin > 0 )) && printf -v pad '%*s' "$margin" ''
+    ((margin > 0)) && printf -v pad '%*s' "$margin" ''
 
     # blank_hi are the outermost spacers, dropped one tier before the rest
     local blank="" blank_hi=""
-    (( ML_BLANKS >= 1 )) && blank="${pad}${eol}"$'\n'
-    (( ML_BLANKS >= 2 )) && blank_hi="$blank"
+    ((ML_BLANKS >= 1)) && blank="${pad}${eol}"$'\n'
+    ((ML_BLANKS >= 2)) && blank_hi="$blank"
 
     # Banner
     local banner_text="$MENU_TITLE"
-    if (( ML_BANNER )); then
+    if ((ML_BANNER)); then
         local inner_width=$((content_width - 2))
         local border_fill
         printf -v border_fill '%*s' "$inner_width" ''
@@ -15404,11 +15512,11 @@ draw_menu() {
 
         menu_truncate "$banner_text" "$inner_width"
         local btext="$MTRUNC"
-        local blpad=$(( (inner_width - ${#btext}) / 2 ))
-        local brpad=$(( inner_width - ${#btext} - blpad ))
+        local blpad=$(((inner_width - ${#btext}) / 2))
+        local brpad=$((inner_width - ${#btext} - blpad))
         local blspaces="" brspaces=""
-        (( blpad > 0 )) && printf -v blspaces '%*s' "$blpad" ''
-        (( brpad > 0 )) && printf -v brspaces '%*s' "$brpad" ''
+        ((blpad > 0)) && printf -v blspaces '%*s' "$blpad" ''
+        ((brpad > 0)) && printf -v brspaces '%*s' "$brpad" ''
 
         _buf+="$blank_hi"
         _buf+="${pad}${M_BOLD}${M_CYAN}╔${border_fill}╗${M_RESET}${eol}"$'\n'
@@ -15418,9 +15526,9 @@ draw_menu() {
         # No room for the box: keep the title as a single centered line
         menu_truncate "$banner_text" "$content_width"
         local btext="$MTRUNC"
-        local blpad=$(( (content_width - ${#btext}) / 2 ))
+        local blpad=$(((content_width - ${#btext}) / 2))
         local blspaces=""
-        (( blpad > 0 )) && printf -v blspaces '%*s' "$blpad" ''
+        ((blpad > 0)) && printf -v blspaces '%*s' "$blpad" ''
         _buf+="${pad}${blspaces}${M_BOLD}${M_CYAN}${btext}${M_RESET}${eol}"$'\n'
     fi
     _buf+="$blank"
@@ -15428,31 +15536,31 @@ draw_menu() {
     # Commit and version info (centered as a block). Labels and values come from
     # menu_compute_layout, which has already decided whether branch names fit.
     local il info_max_len=0
-    for ((il=0; il<${#ML_INFO_LABELS[@]}; il++)); do
-        local full_len=$(( ${#ML_INFO_LABELS[il]} + 1 + ${#ML_INFO_VALUES[il]} ))
-        (( full_len > info_max_len )) && info_max_len=$full_len
+    for ((il = 0; il < ${#ML_INFO_LABELS[@]}; il++)); do
+        local full_len=$((${#ML_INFO_LABELS[il]} + 1 + ${#ML_INFO_VALUES[il]}))
+        ((full_len > info_max_len)) && info_max_len=$full_len
     done
-    local info_lpad=$(( (content_width - info_max_len) / 2 ))
+    local info_lpad=$(((content_width - info_max_len) / 2))
     local info_pad=""
-    (( info_lpad > 0 )) && printf -v info_pad '%*s' "$info_lpad" ''
+    ((info_lpad > 0)) && printf -v info_pad '%*s' "$info_lpad" ''
     # The warning line carries a leading "⚠ " (2 columns). Hang it in the left
     # margin by starting that line up to 2 columns earlier, so its label — and
     # the colon that follows — stays aligned with the unmarked lines. Whatever
     # cannot be hung there makes the line that much wider, so it comes off the
     # room available to the value.
     local warn_shift=$info_lpad
-    (( warn_shift > 2 )) && warn_shift=2
+    ((warn_shift > 2)) && warn_shift=2
     local info_warn_pad="${info_pad:warn_shift}"
-    local warn_extra=$(( 2 - warn_shift ))
-    for ((il=0; il<${#ML_INFO_LABELS[@]}; il++)); do
+    local warn_extra=$((2 - warn_shift))
+    for ((il = 0; il < ${#ML_INFO_LABELS[@]}; il++)); do
         local info_color="${M_YELLOW}"
         local label_color="${M_BOLD}"
         [[ $il -eq 4 ]] && info_color="${M_GREEN}"
 
         # Clip the value to whatever is left of the terminal on this line
         local label="${ML_INFO_LABELS[il]}"
-        local value_room=$(( ML_TERM_W - margin - info_lpad - ${#label} - 1 ))
-        [[ $il -eq 3 ]] && value_room=$(( value_room - warn_extra ))
+        local value_room=$((ML_TERM_W - margin - info_lpad - ${#label} - 1))
+        [[ $il -eq 3 ]] && value_room=$((value_room - warn_extra))
         menu_truncate "${ML_INFO_VALUES[il]}" "$value_room"
         local value="$MTRUNC"
 
@@ -15474,23 +15582,23 @@ draw_menu() {
     _buf+="$blank"
 
     local idx
-    if (( ML_TWO_COL )); then
+    if ((ML_TWO_COL)); then
         # Two equal columns, then the odd item (if any) centered beneath them
-        local row col right_w=$(( content_width - ML_COL_W ))
-        for ((row=0; row<MENU_LEFT_COUNT; row++)); do
+        local row col right_w=$((content_width - ML_COL_W))
+        for ((row = 0; row < MENU_LEFT_COUNT; row++)); do
             local line=""
-            for ((col=0; col<2; col++)); do
-                if (( col == 0 )); then
+            for ((col = 0; col < 2; col++)); do
+                if ((col == 0)); then
                     idx=$row
                 else
                     idx=$((MENU_LEFT_COUNT + row))
                 fi
-                (( idx >= MENU_LEFT_COUNT + MENU_RIGHT_COUNT )) && continue
+                ((idx >= MENU_LEFT_COUNT + MENU_RIGHT_COUNT)) && continue
 
-                if (( col == 0 )); then
+                if ((col == 0)); then
                     menu_render_item "$idx" "$ML_COL_W"
-                    local padding=$(( ML_COL_W - MITEM_W ))
-                    (( padding < 1 )) && padding=1
+                    local padding=$((ML_COL_W - MITEM_W))
+                    ((padding < 1)) && padding=1
                     local gap_str
                     printf -v gap_str '%*s' "$padding" ''
                     line="${line}${MITEM}${gap_str}"
@@ -15503,17 +15611,17 @@ draw_menu() {
         done
 
         local center_start=$((MENU_LEFT_COUNT + MENU_RIGHT_COUNT))
-        for ((idx=center_start; idx<MENU_TOTAL; idx++)); do
+        for ((idx = center_start; idx < MENU_TOTAL; idx++)); do
             menu_render_item "$idx" "$content_width"
-            local clpad=$(( (content_width - MITEM_W) / 2 ))
+            local clpad=$(((content_width - MITEM_W) / 2))
             local cpad=""
-            (( clpad > 0 )) && printf -v cpad '%*s' "$clpad" ''
+            ((clpad > 0)) && printf -v cpad '%*s' "$clpad" ''
             _buf+="${pad}${cpad}${MITEM}${eol}"$'\n'
         done
     else
         # Single stacked column, left-aligned: centering each row on its own
         # width reads as ragged once the rows differ in length
-        for ((idx=0; idx<MENU_TOTAL; idx++)); do
+        for ((idx = 0; idx < MENU_TOTAL; idx++)); do
             menu_render_item "$idx" "$content_width"
             _buf+="${pad}${MITEM}${eol}"$'\n'
         done
@@ -15526,7 +15634,7 @@ draw_menu() {
     # Count selections
     local sel_count=0
     local i
-    for ((i=0; i<MENU_TOTAL; i++)); do
+    for ((i = 0; i < MENU_TOTAL; i++)); do
         [[ ${MENU_SELECTED[$i]} -eq 1 ]] && sel_count=$((sel_count + 1))
     done
     _buf+="${pad}${M_CYAN}Selected: ${M_GREEN}${sel_count}${M_RESET}${eol}"$'\n'
@@ -15535,15 +15643,15 @@ draw_menu() {
     # information in roughly half the width. A cancellable picker (see
     # MENU_ALLOW_CANCEL) labels Q "Back" instead of "Quit" -- it returns to
     # the main menu here rather than exiting the script.
-    if (( ML_LEGEND )); then
+    if ((ML_LEGEND)); then
         _buf+="$blank_hi"
         local quit_label="Quit"
         [[ "$MENU_ALLOW_CANCEL" == "true" ]] && quit_label="Back"
         local keys="↑↓←→ Navigate   SPACE Select/Deselect   ENTER Confirm   Q ${quit_label}"
-        (( ML_TWO_COL == 0 )) && keys="↑↓ Move  SPACE Select  ENTER Go  Q ${quit_label}"
+        ((ML_TWO_COL == 0)) && keys="↑↓ Move  SPACE Select  ENTER Go  Q ${quit_label}"
         menu_truncate "$keys" "$content_width"
         _buf+="${pad}${M_YELLOW}${MTRUNC}${M_RESET}${eol}"$'\n'
-        if (( content_width >= 38 )); then
+        if ((content_width >= 38)); then
             _buf+="${pad}${M_DIM}Legend: ${M_GREEN}[✓]${M_RESET}${M_DIM} selected  ${M_RESET}${M_DIM}[ ] not selected${M_RESET}${eol}"$'\n'
         else
             _buf+="${pad}${eol}"$'\n'
@@ -15580,9 +15688,9 @@ menu_read_key() {
         # rc must be captured via || so a non-zero read (timeout, EOF) is not
         # fatal under set -e
         IFS= read -rsn1 -t "$MENU_READ_TIMEOUT" key 2>/dev/null || rc=$?
-        (( rc == 0 )) && break
+        ((rc == 0)) && break
 
-        if (( MENU_RESIZED )); then
+        if ((MENU_RESIZED)); then
             MENU_RESIZED=0
             MENU_KEY="REDRAW"
             return
@@ -15590,7 +15698,7 @@ menu_read_key() {
 
         # rc > 128 is the timeout; anything else is EOF, which ends the menu the
         # same way Enter does
-        if (( rc <= 128 )); then
+        if ((rc <= 128)); then
             MENU_KEY="ENTER"
             return
         fi
@@ -15604,10 +15712,18 @@ menu_read_key() {
             local code
             IFS= read -rsn1 -t 0.5 code 2>/dev/null || true
             case "$code" in
-                A) MENU_KEY="UP"; return ;;
-                B) MENU_KEY="DOWN"; return ;;
-                C) MENU_KEY="RIGHT"; return ;;
-                D) MENU_KEY="LEFT"; return ;;
+                A)
+                    MENU_KEY="UP"; return
+                    ;;
+                B)
+                    MENU_KEY="DOWN"; return
+                    ;;
+                C)
+                    MENU_KEY="RIGHT"; return
+                    ;;
+                D)
+                    MENU_KEY="LEFT"; return
+                    ;;
             esac
         fi
         MENU_KEY="ESCAPE"
@@ -15617,7 +15733,7 @@ menu_read_key() {
     case "$key" in
         ' ') MENU_KEY="SPACE" ;;
         '') MENU_KEY="ENTER" ;;
-        q|Q) MENU_KEY="QUIT" ;;
+        q | Q) MENU_KEY="QUIT" ;;
         *) MENU_KEY="OTHER" ;;
     esac
 }
@@ -15742,9 +15858,9 @@ menu_edit_config() {
 
     log_info "Opening ${CONFIG_FILE} with ${editor}..."
     local sum_before sum_after
-    sum_before=$(cksum < "$CONFIG_FILE")
-    "$editor" "$CONFIG_FILE" < /dev/tty
-    sum_after=$(cksum < "$CONFIG_FILE")
+    sum_before=$(cksum <"$CONFIG_FILE")
+    "$editor" "$CONFIG_FILE" </dev/tty
+    sum_after=$(cksum <"$CONFIG_FILE")
     if [[ "$created" != "true" && "$sum_before" == "$sum_after" ]]; then
         # Closed without saving a change: nothing to reload for.
         log_info "No changes made to xo-config.cfg."
@@ -15846,7 +15962,7 @@ manage_custom_plugins() {
     local names=()
     local entry dir label desc
     for entry in "${CUSTOM_PLUGIN_CATALOG[@]}"; do
-        IFS='|' read -r dir label desc <<< "$entry"
+        IFS='|' read -r dir label desc <<<"$entry"
         names+=("$dir")
     done
 
@@ -15870,7 +15986,7 @@ manage_custom_plugins() {
         MENU_PRESELECTED=()
         local i=0
         for entry in "${CUSTOM_PLUGIN_CATALOG[@]}"; do
-            IFS='|' read -r dir label desc <<< "$entry"
+            IFS='|' read -r dir label desc <<<"$entry"
             MENU_NAMES+=("$label")
             if [[ -d "/usr/local/lib/node_modules/${dir}" ]]; then
                 MENU_HINTS+=("($desc) [installed -- uncheck to remove, leave checked to refresh]")
@@ -15964,7 +16080,7 @@ manage_custom_plugins() {
 # Process selected menu items after user confirms
 process_menu_selections() {
     local has_selection=false
-    for ((i=0; i<MENU_TOTAL; i++)); do
+    for ((i = 0; i < MENU_TOTAL; i++)); do
         [[ ${MENU_SELECTED[$i]} -eq 1 ]] && has_selection=true
     done
 
@@ -16229,8 +16345,8 @@ menu_interactive_pick() {
         case "$key" in
             UP)
                 # Single-column layout has no grid to navigate — walk the list
-                if (( ML_TWO_COL == 0 )); then
-                    if (( MENU_CURSOR == 0 )); then
+                if ((ML_TWO_COL == 0)); then
+                    if ((MENU_CURSOR == 0)); then
                         MENU_CURSOR=$((MENU_TOTAL - 1))
                     else
                         MENU_CURSOR=$((MENU_CURSOR - 1))
@@ -16253,7 +16369,7 @@ menu_interactive_pick() {
                         # Wrap from the top of a column down to the centered
                         # row, or to the column's own bottom when the item
                         # count is even and there is no centered row
-                        if (( MENU_CENTER_COUNT > 0 )); then
+                        if ((MENU_CENTER_COUNT > 0)); then
                             menu_set_cursor 2 0
                         else
                             menu_set_cursor $MCOL $((col_size - 1))
@@ -16264,8 +16380,8 @@ menu_interactive_pick() {
                 fi
                 ;;
             DOWN)
-                if (( ML_TWO_COL == 0 )); then
-                    MENU_CURSOR=$(( (MENU_CURSOR + 1) % MENU_TOTAL ))
+                if ((ML_TWO_COL == 0)); then
+                    MENU_CURSOR=$(((MENU_CURSOR + 1) % MENU_TOTAL))
                     draw_menu
                     continue
                 fi
@@ -16284,7 +16400,7 @@ menu_interactive_pick() {
                         # Wrap from the bottom of a column down to the centered
                         # row, or back to the column's own top when there is
                         # no centered row
-                        if (( MENU_CENTER_COUNT > 0 )); then
+                        if ((MENU_CENTER_COUNT > 0)); then
                             menu_set_cursor 2 0
                         else
                             menu_set_cursor $MCOL 0
@@ -16296,7 +16412,7 @@ menu_interactive_pick() {
                 ;;
             LEFT)
                 # No second column to move to in the stacked layout
-                (( ML_TWO_COL == 0 )) && continue
+                ((ML_TWO_COL == 0)) && continue
                 menu_get_pos $MENU_CURSOR
                 if [[ $MCOL -eq 1 ]]; then
                     local target_row=$MROW
@@ -16305,7 +16421,7 @@ menu_interactive_pick() {
                 fi
                 ;;
             RIGHT)
-                (( ML_TWO_COL == 0 )) && continue
+                ((ML_TWO_COL == 0)) && continue
                 menu_get_pos $MENU_CURSOR
                 if [[ $MCOL -eq 0 ]]; then
                     local target_row=$MROW
@@ -16408,10 +16524,10 @@ main() {
     local OPERATION=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --non-interactive|--yes)
+            --non-interactive | --yes)
                 NON_INTERACTIVE=true
                 ;;
-            --dry-run|--check)
+            --dry-run | --check)
                 DRY_RUN=true
                 ;;
             --backup-file)
@@ -16438,7 +16554,7 @@ main() {
                 show_version
                 exit 0
                 ;;
-            --install|--update|--restore|--rebuild|--reconfigure|--proxy|--deploy|--build-templates|--twinstor|--twinstor-upgrade|--adjust-memory|--flush-tokens|--uninstall|--status|--custom-plugins|--help)
+            --install | --update | --restore | --rebuild | --reconfigure | --proxy | --deploy | --build-templates | --twinstor | --twinstor-upgrade | --adjust-memory | --flush-tokens | --uninstall | --status | --custom-plugins | --help)
                 OPERATION="$1"
                 ;;
             *)
@@ -16579,7 +16695,7 @@ main() {
             load_config
             build_vm_templates
             ;;
-        --twinstor|--twinstor-upgrade)
+        --twinstor | --twinstor-upgrade)
             # Targets the pool's hosts, not this machine: no sudo, no systemd.
             # load_config for TWINSTOR_VERSION and TWINSTOR_SHA256.
             check_required_commands

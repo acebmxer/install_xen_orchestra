@@ -18,7 +18,10 @@ teardown() {
 
 @test "passes on sudo -n true without calling sudo -v" {
     # shellcheck disable=SC2317
-    sudo() { echo "$*" >> "$SUDO_CALLS"; [[ "$1" == "-n" ]]; }
+    sudo() {
+        echo "$*" >>"$SUDO_CALLS"
+        [[ "$1" == "-n" ]]
+    }
     export -f sudo
 
     run check_sudo
@@ -29,7 +32,10 @@ teardown() {
 
 @test "falls back to sudo -v when sudo -n true fails" {
     # shellcheck disable=SC2317
-    sudo() { echo "$*" >> "$SUDO_CALLS"; [[ "$1" == "-v" ]]; }
+    sudo() {
+        echo "$*" >>"$SUDO_CALLS"
+        [[ "$1" == "-v" ]]
+    }
     export -f sudo
 
     run check_sudo

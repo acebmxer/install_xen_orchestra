@@ -40,7 +40,10 @@
     [[ "$output" == *"--non-interactive"* ]]
     # The facts for a bug report, with this image's own distro in them.
     [[ "$output" == *"Include this when you report the problem:"* ]]
-    [[ "$output" == *"System:            $(. /etc/os-release; echo "$ID")"* ]]
+    [[ "$output" == *"System:            $(
+        . /etc/os-release
+        echo "$ID"
+    )"* ]]
     rm -rf "$root"
 }
 

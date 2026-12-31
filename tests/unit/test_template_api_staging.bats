@@ -14,13 +14,13 @@ setup() {
 
     S=$(mktemp -d)
     CALLS="$S/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
     unset XO_DEPLOY_IMAGE_SHA512
 
     mkdir -p "$S/origin" "$S/stage"
-    head -c 300000 /dev/urandom > "$S/origin/image.raw"
+    head -c 300000 /dev/urandom >"$S/origin/image.raw"
     cp "$S/origin/image.raw" "$S/origin/image.qcow2"
-    (cd "$S/origin" && sha512sum image.raw image.qcow2 > SHA512SUMS)
+    (cd "$S/origin" && sha512sum image.raw image.qcow2 >SHA512SUMS)
     RAW_URL="file://$S/origin/image.raw"
     QCOW_URL="file://$S/origin/image.qcow2"
 
@@ -29,38 +29,44 @@ setup() {
     TPL_API_STAGE_DIR=""
     TPL_API_BASE_USED="https://xo.invalid"
     DEPLOY_SR_UUID="sr"
-    DEPLOY_WORKDIR="$S/work"; mkdir -p "$DEPLOY_WORKDIR"
+    DEPLOY_WORKDIR="$S/work"
+    mkdir -p "$DEPLOY_WORKDIR"
 
     xo_cookie_config() { :; }
     _vdi_resp() {
         local out=""
-        while (( $# )); do
+        while (($#)); do
             [[ "$1" == "--output" ]] && out="$2"
             shift
         done
-        printf '{"id":"0a1b2c3d-0000-4000-8000-000000000001"}' > "$out"
+        printf '{"id":"0a1b2c3d-0000-4000-8000-000000000001"}' >"$out"
     }
     deploy_curl_stream_with_progress() {
-        echo "stream" >> "$CALLS"
-        [[ "$1" == "--digest" ]] && { printf -v "$3" '%s' "$FAKE_DIGEST"; shift 3; }
+        echo "stream" >>"$CALLS"
+        [[ "$1" == "--digest" ]] && {
+            printf -v "$3" '%s' "$FAKE_DIGEST"; shift 3
+        }
         printf -v "$3" '%s' "200"
         shift 3
         _vdi_resp "$@"
     }
     deploy_curl_upload_with_progress() {
-        echo "upload $1" >> "$CALLS"
+        echo "upload $1" >>"$CALLS"
         printf -v "$3" '%s' "200"
         shift 3
         _vdi_resp "$@"
     }
     deploy_curl_with_progress() {
-        echo "download $1" >> "$CALLS"
+        echo "download $1" >>"$CALLS"
         local file="$1"; shift 2
         curl -s "$@"
     }
     qemu-img() {
         case "$1" in
-            convert) echo "convert $6 $7" >> "$CALLS"; cp "$6" "$7" ;;
+            convert)
+                echo "convert $6 $7" >>"$CALLS"
+                cp "$6" "$7"
+                ;;
             *) : ;;
         esac
     }
@@ -83,11 +89,11 @@ teardown() {
 }
 
 @test "API path: the staging directory is private and reused for the next image" {
-    tpl_api_import_image "Ubuntu test" "$QCOW_URL" > /dev/null 2>&1
+    tpl_api_import_image "Ubuntu test" "$QCOW_URL" >/dev/null 2>&1
     local first="$TPL_API_STAGE_DIR"
     [ -d "$first" ]
     [ "$(stat -c %a "$first")" = "700" ]
-    tpl_api_import_image "Ubuntu test 2" "$QCOW_URL" > /dev/null 2>&1
+    tpl_api_import_image "Ubuntu test 2" "$QCOW_URL" >/dev/null 2>&1
     [ "$TPL_API_STAGE_DIR" = "$first" ]
     [ "$(find "$S/stage" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]
 }
@@ -124,7 +130,7 @@ teardown() {
     tpl_cleanup_failed_build_dispatch() { :; }
     TPL_API_STAGE_DIR="$S/stage/xo-templates-test"
     mkdir -p "$TPL_API_STAGE_DIR"
-    head -c 1000 /dev/urandom > "$TPL_API_STAGE_DIR/image.raw"
+    head -c 1000 /dev/urandom >"$TPL_API_STAGE_DIR/image.raw"
     tpl_cleanup
     [ ! -e "$S/stage/xo-templates-test" ]
     [ -z "$TPL_API_STAGE_DIR" ]

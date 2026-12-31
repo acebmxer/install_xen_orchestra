@@ -43,7 +43,8 @@ proxy_body() {
 }
 
 @test "is_ipv4_or_dhcp takes dhcp and real addresses only" {
-    load '../helpers/mock_helpers'; load_script
+    load '../helpers/mock_helpers'
+    load_script
     is_ipv4_or_dhcp dhcp
     is_ipv4_or_dhcp DHCP
     is_ipv4_or_dhcp 10.0.0.5
@@ -53,7 +54,8 @@ proxy_body() {
 }
 
 @test "is_host_or_ipv4 takes names and real addresses only" {
-    load '../helpers/mock_helpers'; load_script
+    load '../helpers/mock_helpers'
+    load_script
     is_host_or_ipv4 pool.ntp.org
     is_host_or_ipv4 ntp1
     is_host_or_ipv4 192.168.1.1

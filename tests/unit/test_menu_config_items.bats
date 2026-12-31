@@ -13,7 +13,7 @@ setup() {
     load_script
 
     CALLS="$BATS_TEST_TMPDIR/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 }
 
 # Stub everything process_menu_selections can reach, so only the ordering
@@ -21,8 +21,8 @@ setup() {
 stub_menu_operations() {
     local f
     for f in check_required_commands check_not_root check_sudo check_systemctl \
-             detect_package_manager check_git load_config update_xo \
-             install_xo release_lock; do
+        detect_package_manager check_git load_config update_xo \
+        install_xo release_lock; do
         eval "$f() { echo $f >> \"\$CALLS\"; }"
     done
     MENU_SELECTED=()
@@ -32,10 +32,14 @@ stub_menu_operations() {
 
 @test "Edit + Update: the update still runs, then the reload is offered" {
     stub_menu_operations
-    menu_edit_config() { echo menu_edit_config >> "$CALLS"; return 0; }
-    prompt_yes_no() { echo prompt_yes_no >> "$CALLS"; return 1; }
-    MENU_SELECTED[1]=1   # Update
-    MENU_SELECTED[9]=1   # Edit xo-config.cfg
+    menu_edit_config() {
+        echo menu_edit_config >>"$CALLS"; return 0
+    }
+    prompt_yes_no() {
+        echo prompt_yes_no >>"$CALLS"; return 1
+    }
+    MENU_SELECTED[1]=1 # Update
+    MENU_SELECTED[9]=1 # Edit xo-config.cfg
 
     run process_menu_selections
     [ "$status" -eq 0 ]
@@ -50,10 +54,14 @@ stub_menu_operations() {
 
 @test "Rename + Update: the update still runs" {
     stub_menu_operations
-    menu_rename_config() { echo menu_rename_config >> "$CALLS"; return 0; }
-    prompt_yes_no() { echo prompt_yes_no >> "$CALLS"; return 1; }
-    MENU_SELECTED[1]=1   # Update
-    MENU_SELECTED[2]=1   # Rename Sample
+    menu_rename_config() {
+        echo menu_rename_config >>"$CALLS"; return 0
+    }
+    prompt_yes_no() {
+        echo prompt_yes_no >>"$CALLS"; return 1
+    }
+    MENU_SELECTED[1]=1 # Update
+    MENU_SELECTED[2]=1 # Rename Sample
 
     run process_menu_selections
     [ "$status" -eq 0 ]
@@ -63,8 +71,12 @@ stub_menu_operations() {
 
 @test "Edit alone: no extra config read, the reload is still offered" {
     stub_menu_operations
-    menu_edit_config() { echo menu_edit_config >> "$CALLS"; return 0; }
-    prompt_yes_no() { echo prompt_yes_no >> "$CALLS"; return 1; }
+    menu_edit_config() {
+        echo menu_edit_config >>"$CALLS"; return 0
+    }
+    prompt_yes_no() {
+        echo prompt_yes_no >>"$CALLS"; return 1
+    }
     MENU_SELECTED[9]=1
 
     run process_menu_selections
@@ -74,8 +86,12 @@ stub_menu_operations() {
 
 @test "no config change: no reload question, other items run" {
     stub_menu_operations
-    menu_edit_config() { echo menu_edit_config >> "$CALLS"; return 1; }
-    prompt_yes_no() { echo prompt_yes_no >> "$CALLS"; return 1; }
+    menu_edit_config() {
+        echo menu_edit_config >>"$CALLS"; return 1
+    }
+    prompt_yes_no() {
+        echo prompt_yes_no >>"$CALLS"; return 1
+    }
     MENU_SELECTED[1]=1
     MENU_SELECTED[9]=1
 
@@ -93,22 +109,32 @@ stub_menu_operations() {
 stub_preflight_only() {
     local f
     for f in check_required_commands check_not_root check_sudo check_systemctl \
-             detect_package_manager check_git load_config release_lock \
-             require_remote_branch check_orphaned_tokens; do
+        detect_package_manager check_git load_config release_lock \
+        require_remote_branch check_orphaned_tokens; do
         eval "$f() { echo $f >> \"\$CALLS\"; }"
     done
     MENU_SELECTED=()
     local i
     for ((i = 0; i < MENU_TOTAL; i++)); do MENU_SELECTED[i]=0; done
-    menu_edit_config() { echo menu_edit_config >> "$CALLS"; return 0; }
-    prompt_yes_no() { echo prompt_yes_no >> "$CALLS"; return 1; }
+    menu_edit_config() {
+        echo menu_edit_config >>"$CALLS"; return 0
+    }
+    prompt_yes_no() {
+        echo prompt_yes_no >>"$CALLS"; return 1
+    }
     INSTALL_DIR="$BATS_TEST_TMPDIR/xo"
     mkdir -p "$INSTALL_DIR"
     # What load_config (stubbed above) would set and the operations echo.
     BACKUP_DIR="$BATS_TEST_TMPDIR/backups"
     SSL_CERT_DIR="$BATS_TEST_TMPDIR/ssl"
-    HTTP_PORT=80; HTTPS_PORT=443; BIND_ADDRESS=""; SERVICE_USER=root
-    REDIRECT_TO_HTTPS=false; REDIS_URI=""; REDIS_SOCKET=""; DEBUG_MODE=false
+    HTTP_PORT=80
+    HTTPS_PORT=443
+    BIND_ADDRESS=""
+    SERVICE_USER=root
+    REDIRECT_TO_HTTPS=false
+    REDIS_URI=""
+    REDIS_SOCKET=""
+    DEBUG_MODE=false
     GIT_BRANCH=master
 }
 
@@ -116,8 +142,8 @@ stub_preflight_only() {
     stub_preflight_only
     get_installed_commit() { echo 3923756ff5d5aaaa; }
     get_remote_commit() { echo 3923756ff5d5aaaa; }
-    MENU_SELECTED[1]=1   # Update
-    MENU_SELECTED[9]=1   # Edit xo-config.cfg
+    MENU_SELECTED[1]=1 # Update
+    MENU_SELECTED[9]=1 # Edit xo-config.cfg
 
     run process_menu_selections
     [ "$status" -eq 0 ]
@@ -130,7 +156,7 @@ stub_preflight_only() {
     stub_preflight_only
     install_dir_git() { echo master; }
     get_installed_commit() { echo 3923756ff5d5aaaa; }
-    MENU_SELECTED[8]=1   # Rebuild
+    MENU_SELECTED[8]=1 # Rebuild
     MENU_SELECTED[9]=1
 
     run process_menu_selections
@@ -143,7 +169,7 @@ stub_preflight_only() {
 @test "Edit + Reconfigure cancelled: the reload is still offered" {
     stub_preflight_only
     detect_legacy_system_state() { LEGACY_SYSTEM_CHANGES=(); }
-    MENU_SELECTED[7]=1   # Reconfigure
+    MENU_SELECTED[7]=1 # Reconfigure
     MENU_SELECTED[9]=1
 
     run process_menu_selections
@@ -158,10 +184,10 @@ stub_preflight_only() {
     BACKUP_DIR="$BATS_TEST_TMPDIR/backups"
     mkdir -p "$BACKUP_DIR/xo-backup-20261022_000000"
     verify_backup_integrity() { return 0; }
-    MENU_SELECTED[10]=1   # Restore Backup
+    MENU_SELECTED[10]=1 # Restore Backup
     MENU_SELECTED[9]=1
 
-    run process_menu_selections <<< "q"
+    run process_menu_selections <<<"q"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Restore cancelled."* ]]
     [ "$(tail -1 "$CALLS")" = "prompt_yes_no" ]
@@ -175,7 +201,7 @@ stub_preflight_only() {
     MENU_SELECTED[10]=1
     MENU_SELECTED[9]=1
 
-    run process_menu_selections <<< "1"
+    run process_menu_selections <<<"1"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Restore cancelled."* ]]
     # The confirmation was asked and declined, then the reload was offered.
@@ -187,7 +213,7 @@ stub_preflight_only() {
 run_on_pty() {
     local input="$1" body="$2" driver="$BATS_TEST_TMPDIR/driver.sh"
     command -v script >/dev/null || skip "util-linux script not installed"
-    cat > "$driver" <<EOF
+    cat >"$driver" <<EOF
 _XO_SOURCE_ONLY=1 source "${BATS_TEST_DIRNAME}/../../install-xen-orchestra.sh"
 set +e
 CONFIG_FILE="$BATS_TEST_TMPDIR/xo-config.cfg"
@@ -199,8 +225,8 @@ EOF
 }
 
 @test "declining the rename's overwrite does not count as a change" {
-    echo 'OLD=1' > "$BATS_TEST_TMPDIR/xo-config.cfg"
-    echo 'NEW=1' > "$BATS_TEST_TMPDIR/sample-xo-config.cfg"
+    echo 'OLD=1' >"$BATS_TEST_TMPDIR/xo-config.cfg"
+    echo 'NEW=1' >"$BATS_TEST_TMPDIR/sample-xo-config.cfg"
     run_on_pty "n"$'\n' 'rc=0; menu_rename_config || rc=$?'
     [[ "$output" == *"Skipping rename."* ]]
     [[ "$output" == *"rc=1"* ]]
@@ -208,7 +234,7 @@ EOF
 }
 
 @test "closing the editor without a change does not count as a change" {
-    printf 'PREFERRED_EDITOR=nano\n' > "$BATS_TEST_TMPDIR/xo-config.cfg"
+    printf 'PREFERRED_EDITOR=nano\n' >"$BATS_TEST_TMPDIR/xo-config.cfg"
     run_on_pty "" 'nano() { echo "nano opened $1"; }; rc=0; menu_edit_config || rc=$?'
     [[ "$output" == *"nano opened"* ]]
     [[ "$output" == *"No changes made to xo-config.cfg."* ]]
@@ -216,14 +242,14 @@ EOF
 }
 
 @test "saving a change in the editor counts as a change" {
-    printf 'PREFERRED_EDITOR=nano\n' > "$BATS_TEST_TMPDIR/xo-config.cfg"
+    printf 'PREFERRED_EDITOR=nano\n' >"$BATS_TEST_TMPDIR/xo-config.cfg"
     run_on_pty "" 'nano() { echo "HTTP_PORT=8080" >> "$1"; }; rc=0; menu_edit_config || rc=$?'
     [[ "$output" == *"Configuration editing complete."* ]]
     [[ "$output" == *"rc=0"* ]]
 }
 
 @test "a quoted PREFERRED_EDITOR with a comment is honoured" {
-    printf 'PREFERRED_EDITOR="vim"   # my editor\n' > "$BATS_TEST_TMPDIR/xo-config.cfg"
+    printf 'PREFERRED_EDITOR="vim"   # my editor\n' >"$BATS_TEST_TMPDIR/xo-config.cfg"
     run_on_pty "" 'vim() { echo "vim opened"; }; nano() { echo "nano opened"; }; rc=0; menu_edit_config || rc=$?'
     [[ "$output" == *"vim opened"* ]]
     [[ "$output" != *"Falling back to nano"* ]]
@@ -233,10 +259,10 @@ EOF
 # --- value flags -------------------------------------------------------
 
 stub_main_entry() {
-    check_not_root() { echo check_not_root >> "$CALLS"; }
-    self_update_script() { echo self_update_script >> "$CALLS"; }
+    check_not_root() { echo check_not_root >>"$CALLS"; }
+    self_update_script() { echo self_update_script >>"$CALLS"; }
     acquire_lock() { :; }
-    run_menu() { echo run_menu >> "$CALLS"; }
+    run_menu() { echo run_menu >>"$CALLS"; }
 }
 
 @test "--backup-file at the end of the line is refused with a message" {
@@ -257,7 +283,7 @@ stub_main_entry() {
 
 @test "--log-file with a path still works" {
     stub_main_entry
-    show_status() { echo "show_status LOG_FILE=$LOG_FILE" >> "$CALLS"; }
+    show_status() { echo "show_status LOG_FILE=$LOG_FILE" >>"$CALLS"; }
     run main --log-file "$BATS_TEST_TMPDIR/x.log" --status
     grep -q "show_status LOG_FILE=$BATS_TEST_TMPDIR/x.log" "$CALLS"
 }

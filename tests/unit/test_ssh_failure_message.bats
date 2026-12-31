@@ -12,7 +12,7 @@ setup() {
 }
 
 @test "a changed host key is named, with the fingerprint check and ssh-keygen -R" {
-    cat > "$ERR" <<'TXT'
+    cat >"$ERR" <<'TXT'
 @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
 @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
 @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
@@ -30,7 +30,7 @@ TXT
 }
 
 @test "a refused password says to check the user name and password" {
-    printf 'Permission denied, please try again.\nroot@10.0.0.5: Permission denied (publickey,password).\n' > "$ERR"
+    printf 'Permission denied, please try again.\nroot@10.0.0.5: Permission denied (publickey,password).\n' >"$ERR"
     run explain_pool_master_ssh_failure "$ERR"
     [[ "$output" == *"refused the login"* ]]
     [[ "$output" == *"user name and password"* ]]
@@ -43,7 +43,7 @@ TXT
         'ssh: connect to host 10.0.0.5 port 22: Connection refused' \
         'ssh: connect to host 10.0.0.5 port 22: No route to host' \
         'ssh: Could not resolve hostname pool-master: Name or service not known'; do
-        printf '%s\n' "$text" > "$ERR"
+        printf '%s\n' "$text" >"$ERR"
         run explain_pool_master_ssh_failure "$ERR"
         [[ "$output" == *"Could not reach 10.0.0.5 on port 22"* ]]
         [[ "$output" != *"user name and password"* ]]
@@ -51,14 +51,14 @@ TXT
 }
 
 @test "an unknown failure still shows ssh's own last line" {
-    printf 'something unexpected\n\n' > "$ERR"
+    printf 'something unexpected\n\n' >"$ERR"
     run explain_pool_master_ssh_failure "$ERR"
     [[ "$output" == *"Could not log in to the pool master"* ]]
     [[ "$output" == *"ssh said: something unexpected"* ]]
 }
 
 @test "an empty or missing error file does not break the helper" {
-    : > "$ERR"
+    : >"$ERR"
     run explain_pool_master_ssh_failure "$ERR"
     [ "$status" -eq 0 ]
     run explain_pool_master_ssh_failure "${BATS_TEST_TMPDIR}/no-such-file"

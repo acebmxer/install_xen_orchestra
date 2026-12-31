@@ -23,12 +23,12 @@ teardown() {
 
 # Write a meminfo file reporting the given MemTotal in kB.
 _mem_kb() {
-    printf 'MemTotal:       %s kB\nMemFree:         100000 kB\n' "$1" > "$XO_MEMINFO_FILE"
+    printf 'MemTotal:       %s kB\nMemFree:         100000 kB\n' "$1" >"$XO_MEMINFO_FILE"
 }
 
-_low_ram()  { _mem_kb 2015232; }   # a 2 GB machine: about 1.9 GB reported
-_four_gb()  { _mem_kb 3995000; }   # a 4 GB VM: about 3.8 GB reported
-_plenty()   { _mem_kb 8152000; }
+_low_ram() { _mem_kb 2015232; } # a 2 GB machine: about 1.9 GB reported
+_four_gb() { _mem_kb 3995000; } # a 4 GB VM: about 3.8 GB reported
+_plenty() { _mem_kb 8152000; }
 
 # --- require_build_memory --------------------------------------------------
 
@@ -64,7 +64,7 @@ _plenty()   { _mem_kb 8152000; }
 }
 
 @test "swap does not count towards the requirement" {
-    printf 'MemTotal:       2015232 kB\nSwapTotal:      8388604 kB\n' > "$XO_MEMINFO_FILE"
+    printf 'MemTotal:       2015232 kB\nSwapTotal:      8388604 kB\n' >"$XO_MEMINFO_FILE"
     run require_build_memory
     [ "$status" -eq 1 ]
 }
@@ -79,7 +79,9 @@ _stub_install() {
     load_config() { :; }
     detect_package_manager() { :; }
     detect_os() { :; }
-    install_dependencies() { echo CHANGED; exit 0; }
+    install_dependencies() {
+        echo CHANGED; exit 0
+    }
 }
 
 @test "install refuses under 4 GB before installing anything" {
@@ -106,7 +108,9 @@ _stub_update() {
     require_remote_branch() { :; }
     get_installed_commit() { echo aaaaaaaaaaaa; }
     get_remote_commit() { echo bbbbbbbbbbbb; }
-    check_active_xo_tasks() { echo CHANGED; exit 0; }
+    check_active_xo_tasks() {
+        echo CHANGED; exit 0
+    }
 }
 
 @test "update refuses under 4 GB before stopping anything" {
@@ -144,7 +148,9 @@ _stub_rebuild() {
     install_dir_git() { echo master; }
     require_remote_branch() { :; }
     get_installed_commit() { echo aaaaaaaaaaaa; }
-    prompt_yes_no() { echo CHANGED; exit 0; }
+    prompt_yes_no() {
+        echo CHANGED; exit 0
+    }
 }
 
 @test "rebuild refuses under 4 GB before asking or removing anything" {

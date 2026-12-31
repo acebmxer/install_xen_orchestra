@@ -37,8 +37,8 @@ GIT_BRANCH=master
 SERVICE_USER="$(id -un)"
 SSL_CERT_DIR="${ROOT}/ssl"
 mkdir -p "$INSTALL_DIR" "$BACKUP_DIR"
-echo "xo" > "${INSTALL_DIR}/marker"
-echo "{}" > "${INSTALL_DIR}/package.json"
+echo "xo" >"${INSTALL_DIR}/marker"
+echo "{}" >"${INSTALL_DIR}/package.json"
 
 # Privileged commands run as this user, on the throwaway directories. Only
 # git is faked: a clone must not reach the network.
@@ -56,7 +56,7 @@ sudo() {
     "$@"
 }
 systemctl() {
-    echo "systemctl $*" >> "${ROOT}/systemctl.log"
+    echo "systemctl $*" >>"${ROOT}/systemctl.log"
     [[ "$STAGE" == "start" || "$STAGE" == "clonestart" ]] && [[ "${1:-}" == "start" ]] && return 1
     return 0
 }
@@ -101,5 +101,7 @@ case "$OPERATION" in
         STAGE=none
         restore_xo
         ;;
-    *) echo "unknown operation: $OPERATION" >&2; exit 64 ;;
+    *)
+        echo "unknown operation: $OPERATION" >&2; exit 64
+        ;;
 esac

@@ -90,10 +90,10 @@ teardown() {
     local base="${TMPDIR_TEST}/local-xo-config.cfg"
     cp "$SAMPLE_CONFIG" "$base"
     sed -i -e 's|^INSTALL_DIR=.*|INSTALL_DIR=/srv/xen-orchestra|' \
-           -e 's|^SERVICE_USER=.*|SERVICE_USER=xo-service|' \
-           -e 's|^NODE_VERSION=.*|NODE_VERSION=22|' \
-           -e 's|^HTTP_PORT=.*|HTTP_PORT=8080|' \
-           -e 's|^GIT_BRANCH=.*|GIT_BRANCH=stable|' "$base"
+        -e 's|^SERVICE_USER=.*|SERVICE_USER=xo-service|' \
+        -e 's|^NODE_VERSION=.*|NODE_VERSION=22|' \
+        -e 's|^HTTP_PORT=.*|HTTP_PORT=8080|' \
+        -e 's|^GIT_BRANCH=.*|GIT_BRANCH=stable|' "$base"
 
     DEPLOY_CONFIG_BASE="$base"
 
@@ -122,7 +122,7 @@ teardown() {
 
 @test "deploy_config_value reads keys without sourcing the file" {
     local cfg="${TMPDIR_TEST}/some.cfg"
-    cat > "$cfg" <<'EOF'
+    cat >"$cfg" <<'EOF'
 # HTTP_PORT=9999
 HTTP_PORT=8080
 GIT_BRANCH=stable   # trailing comment
@@ -376,23 +376,23 @@ print("OK")
 
 _import_stub() {
     CMDLOG="${TMPDIR_TEST}/cmds"
-    : > "$CMDLOG"
+    : >"$CMDLOG"
     STAGED_SIZE="${STAGED_SIZE:-3221225472}"
     DEPLOY_SESSION="OpaqueRef:test"
     HOST_USERNAME=root
     POOL_MASTER_IP=10.0.0.1
     FREE_MB="${FREE_MB:-999999}"
     dom0_exec() {
-        printf '%s\n' "$*" >> "$CMDLOG"
+        printf '%s\n' "$*" >>"$CMDLOG"
         case "$*" in
             *content-length*) echo "3221225472" ;;
             # Both default to empty, which is the "origin publishes no sums"
             # path -- so tests written before checksumming existed are
             # unaffected by it.
-            *SHA512SUMS*)     printf '%s' "${SUMS_BODY:-}" ;;
-            *sha512sum*)      printf '%s' "${ACTUAL_SHA:-}" ;;
-            *"df -BM"*)       echo "$FREE_MB" ;;
-            *"stat -c %s"*)   echo "$STAGED_SIZE" ;;
+            *SHA512SUMS*) printf '%s' "${SUMS_BODY:-}" ;;
+            *sha512sum*) printf '%s' "${ACTUAL_SHA:-}" ;;
+            *"df -BM"*) echo "$FREE_MB" ;;
+            *"stat -c %s"*) echo "$STAGED_SIZE" ;;
             # XAPI's import endpoint takes an opaque ref, so every import
             # resolves the VDI's uuid to one first.
             *"param-name=_ref"*) echo "OpaqueRef:00000000-1111-2222-3333-444444444444" ;;
@@ -448,7 +448,7 @@ _import_stub() {
 
 _stream_stub_curl() {
     mkdir -p "${TMPDIR_TEST}/bin"
-    cat > "${TMPDIR_TEST}/bin/curl" <<'STUB'
+    cat >"${TMPDIR_TEST}/bin/curl" <<'STUB'
 #!/bin/sh
 case "$*" in
   *-T\ -*)
@@ -474,27 +474,27 @@ STUB
 @test "a dead download kills the upload instead of waiting it out" {
     _stream_stub_curl
     export STREAM_MARK="${TMPDIR_TEST}/mark"
-    : > "$STREAM_MARK"
+    : >"$STREAM_MARK"
 
     local start_ts end_ts status=0
     start_ts=$(date +%s)
     DL_FAILS=1 PATH="${TMPDIR_TEST}/bin:$PATH" \
         bash -s -- "https://example.invalid/img.raw" 100 "https://localhost/import" \
-        <<< "$(deploy_stream_script)" >/dev/null 2>&1 || status=$?
+        <<<"$(deploy_stream_script)" >/dev/null 2>&1 || status=$?
     end_ts=$(date +%s)
 
     [ "$status" -ne 0 ]
     # The stub upload sleeps 60s. Returning promptly proves it was killed
     # rather than waited on.
-    [ $(( end_ts - start_ts )) -lt 20 ]
+    [ $((end_ts - start_ts)) -lt 20 ]
 }
 
 @test "the stream script runs under pipefail and guards against stalls" {
     run deploy_stream_script
 
     [[ "$output" == *"set -o pipefail"* ]]
-    [ "$(grep -c -- "--speed-time 60" <<< "$output")" -eq 2 ]
-    [ "$(grep -c -- "--speed-limit 1024" <<< "$output")" -eq 2 ]
+    [ "$(grep -c -- "--speed-time 60" <<<"$output")" -eq 2 ]
+    [ "$(grep -c -- "--speed-limit 1024" <<<"$output")" -eq 2 ]
 }
 
 # curl retries by re-issuing from byte 0. Piped into a PUT with a fixed
@@ -588,7 +588,7 @@ STUB
 @test "a key saved with CRLF line endings still loads" {
     command -v ssh-keygen >/dev/null || skip "ssh-keygen not available"
     ssh-keygen -t ed25519 -N "" -C "me@host" -f "${TMPDIR_TEST}/k" >/dev/null 2>&1
-    printf '%s\r\n' "$(cat "${TMPDIR_TEST}/k.pub")" > "${TMPDIR_TEST}/crlf.pub"
+    printf '%s\r\n' "$(cat "${TMPDIR_TEST}/k.pub")" >"${TMPDIR_TEST}/crlf.pub"
 
     run deploy_load_pubkey "${TMPDIR_TEST}/crlf.pub"
     [ "$status" -eq 0 ]
@@ -715,7 +715,7 @@ _seed_keys() {
     printf '%s\n' \
         "ssh-ed25519 AAAADEPLOY install-xen-orchestra deploy (temporary)" \
         "ssh-ed25519 AAAAMINE operator@laptop" \
-        "ssh-rsa AAAAOTHER someone@else" > "$(_auth_keys)"
+        "ssh-rsa AAAAOTHER someone@else" >"$(_auth_keys)"
     chmod 644 "$(_auth_keys)"
 }
 
@@ -725,7 +725,7 @@ _seed_keys() {
     run _revoke "ssh-ed25519 AAAADEPLOY install-xen-orchestra deploy (temporary)"
     [ "$status" -eq 0 ]
 
-    [ "$(wc -l < "$(_auth_keys)")" -eq 2 ]
+    [ "$(wc -l <"$(_auth_keys)")" -eq 2 ]
     ! grep -q "AAAADEPLOY" "$(_auth_keys)"
     grep -q "operator@laptop" "$(_auth_keys)"
     grep -q "someone@else" "$(_auth_keys)"
@@ -748,7 +748,7 @@ _seed_keys() {
     run _revoke ""
     [ "$status" -ne 0 ]
 
-    [ "$(wc -l < "$(_auth_keys)")" -eq 3 ]
+    [ "$(wc -l <"$(_auth_keys)")" -eq 3 ]
 }
 
 @test "revoking twice is harmless" {
@@ -759,7 +759,7 @@ _seed_keys() {
     run _revoke "$key"
     [ "$status" -eq 0 ]
 
-    [ "$(wc -l < "$(_auth_keys)")" -eq 2 ]
+    [ "$(wc -l <"$(_auth_keys)")" -eq 2 ]
 }
 
 @test "revoking succeeds when there is no authorized_keys file" {
@@ -776,11 +776,11 @@ _seed_keys() {
     mkdir -p "${TMPDIR_TEST}/.ssh"
     printf '%s\n' \
         "ssh-ed25519 AAAAKEY deploy" \
-        "ssh-ed25519 AAAAKEY deploy extra" > "$(_auth_keys)"
+        "ssh-ed25519 AAAAKEY deploy extra" >"$(_auth_keys)"
 
     _revoke "ssh-ed25519 AAAAKEY deploy"
 
-    [ "$(wc -l < "$(_auth_keys)")" -eq 1 ]
+    [ "$(wc -l <"$(_auth_keys)")" -eq 1 ]
     grep -q "deploy extra" "$(_auth_keys)"
 }
 
@@ -808,14 +808,16 @@ _seed_keys() {
     # Requiring a password from an account that has none is a lockout, not
     # hardening, so this must not even try to connect. A stub that fails loudly
     # catches a regression that reorders the guard below the ssh call.
-    ssh() { echo "ssh must not be called" >&2; return 1; }
+    ssh() {
+        echo "ssh must not be called" >&2; return 1
+    }
 
     # Output goes to a file rather than through `run` or a command
     # substitution: both would run the function in a subshell, and the
     # assertion below is about the variable it sets in the caller.
     local out="${TMPDIR_TEST}/harden.out"
     local status=0
-    deploy_harden_guest_sudo > "$out" 2>&1 || status=$?
+    deploy_harden_guest_sudo >"$out" 2>&1 || status=$?
     local output
     output=$(cat "$out")
 
@@ -913,7 +915,7 @@ _seed_keys() {
 
 @test "deploy_set_config_key appends a key the base config never had" {
     local f="${TMPDIR_TEST}/cfg"
-    printf 'HTTPS_PORT=443\n' > "$f"
+    printf 'HTTPS_PORT=443\n' >"$f"
 
     deploy_set_config_key "$f" HTTP_PORT 8080
 
@@ -923,7 +925,7 @@ _seed_keys() {
 
 @test "deploy_set_config_key replaces an existing key in place" {
     local f="${TMPDIR_TEST}/cfg"
-    printf '# comment\nHTTP_PORT=80\nGIT_BRANCH=master\n' > "$f"
+    printf '# comment\nHTTP_PORT=80\nGIT_BRANCH=master\n' >"$f"
 
     deploy_set_config_key "$f" HTTP_PORT 8080
 
@@ -937,7 +939,7 @@ _seed_keys() {
 # the default while the summary shows what was typed.
 @test "a trimmed-down base config is copied as-is, not padded out" {
     local base="${TMPDIR_TEST}/base.cfg"
-    printf 'INSTALL_DIR=/opt/xo\n' > "$base"
+    printf 'INSTALL_DIR=/opt/xo\n' >"$base"
     DEPLOY_CONFIG_BASE="$base"
 
     deploy_build_xo_config
@@ -945,7 +947,7 @@ _seed_keys() {
     grep -qx "INSTALL_DIR=/opt/xo" "$DEPLOY_XO_CONFIG"
     # Keys the file leaves out are the VM's own load_config to default, the
     # same as any other install. Nothing is injected here.
-    [ "$(wc -l < "$DEPLOY_XO_CONFIG")" -eq 1 ]
+    [ "$(wc -l <"$DEPLOY_XO_CONFIG")" -eq 1 ]
 }
 
 # --- deploy_guest_clone_url -----------------------------------------------
@@ -1019,9 +1021,9 @@ _seed_keys() {
     dom0_exec() {
         case "$*" in
             *content-length*) echo "" ;;
-            *stat*)           echo "3221225472" ;;
-            *df*)             echo "PATH[\$(touch ${marker})]" ;;
-            *)                echo "" ;;
+            *stat*) echo "3221225472" ;;
+            *df*) echo "PATH[\$(touch ${marker})]" ;;
+            *) echo "" ;;
         esac
     }
 
@@ -1039,9 +1041,9 @@ _seed_keys() {
     dom0_exec() {
         case "$*" in
             *content-length*) echo "" ;;
-            *df*)             echo "999999" ;;
-            *stat*)           echo "PATH[\$(touch ${marker})]" ;;
-            *)                echo "" ;;
+            *df*) echo "999999" ;;
+            *stat*) echo "PATH[\$(touch ${marker})]" ;;
+            *) echo "" ;;
         esac
     }
 
@@ -1059,8 +1061,8 @@ _seed_keys() {
 @test "an unverifiable pinned fingerprint refuses to continue" {
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub"
-    printf '#!/bin/sh\nexit 1\n' > "${stub}/ssh-keyscan"
-    printf '#!/bin/sh\nexit 1\n' > "${stub}/ssh-keygen"
+    printf '#!/bin/sh\nexit 1\n' >"${stub}/ssh-keyscan"
+    printf '#!/bin/sh\nexit 1\n' >"${stub}/ssh-keygen"
     chmod +x "${stub}/ssh-keyscan" "${stub}/ssh-keygen"
 
     POOL_MASTER_IP="192.0.2.10"
@@ -1077,8 +1079,8 @@ _seed_keys() {
 @test "an unverifiable host key without a pin still continues" {
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub"
-    printf '#!/bin/sh\nexit 1\n' > "${stub}/ssh-keyscan"
-    printf '#!/bin/sh\nexit 1\n' > "${stub}/ssh-keygen"
+    printf '#!/bin/sh\nexit 1\n' >"${stub}/ssh-keyscan"
+    printf '#!/bin/sh\nexit 1\n' >"${stub}/ssh-keygen"
     chmod +x "${stub}/ssh-keyscan" "${stub}/ssh-keygen"
 
     POOL_MASTER_IP="192.0.2.10"
@@ -1093,7 +1095,7 @@ _seed_keys() {
 # transaction and trusts another.
 @test "dom0_exec binds to the pinned host key once one is recorded" {
     DEPLOY_POOL_KNOWN_HOSTS="${TMPDIR_TEST}/pool_known_hosts"
-    echo "192.0.2.10 ssh-ed25519 AAAAFAKE" > "$DEPLOY_POOL_KNOWN_HOSTS"
+    echo "192.0.2.10 ssh-ed25519 AAAAFAKE" >"$DEPLOY_POOL_KNOWN_HOSTS"
 
     ssh() { printf '%s\n' "$*"; }
     DEPLOY_AUTH_MODE="prompt"
@@ -1116,7 +1118,7 @@ _two_key_scan() {
     {
         echo "192.0.2.10 $(cut -d' ' -f1-2 "${TMPDIR_TEST}/real_ed25519.pub")"
         echo "192.0.2.10 $(cut -d' ' -f1-2 "${TMPDIR_TEST}/other_rsa.pub")"
-    } > "${TMPDIR_TEST}/scan_out"
+    } >"${TMPDIR_TEST}/scan_out"
     ED25519_FP=$(ssh-keygen -lf "${TMPDIR_TEST}/real_ed25519.pub" | awk '{print $2}')
 }
 
@@ -1125,7 +1127,7 @@ _two_key_scan() {
     _two_key_scan
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub"
-    printf '#!/bin/sh\ncat "%s"\n' "${TMPDIR_TEST}/scan_out" > "${stub}/ssh-keyscan"
+    printf '#!/bin/sh\ncat "%s"\n' "${TMPDIR_TEST}/scan_out" >"${stub}/ssh-keyscan"
     chmod +x "${stub}/ssh-keyscan"
 
     POOL_MASTER_IP="192.0.2.10"
@@ -1136,7 +1138,7 @@ _two_key_scan() {
 
     PATH="${stub}:${PATH}" run deploy_verify_host_key
     [ "$status" -eq 0 ]
-    [ "$(wc -l < "${TMPDIR_TEST}/pool_known_hosts")" -eq 1 ]
+    [ "$(wc -l <"${TMPDIR_TEST}/pool_known_hosts")" -eq 1 ]
     grep -q "ssh-ed25519" "${TMPDIR_TEST}/pool_known_hosts"
     run grep -q "ssh-rsa" "${TMPDIR_TEST}/pool_known_hosts"
     [ "$status" -eq 1 ]
@@ -1147,7 +1149,7 @@ _two_key_scan() {
     _two_key_scan
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub"
-    printf '#!/bin/sh\ncat "%s"\n' "${TMPDIR_TEST}/scan_out" > "${stub}/ssh-keyscan"
+    printf '#!/bin/sh\ncat "%s"\n' "${TMPDIR_TEST}/scan_out" >"${stub}/ssh-keyscan"
     chmod +x "${stub}/ssh-keyscan"
 
     POOL_MASTER_IP="192.0.2.10"
@@ -1159,7 +1161,7 @@ _two_key_scan() {
     [ "$status" -eq 0 ]
     # The fingerprint shown is the ED25519 one, and that is all that is pinned.
     [[ "$output" == *"$ED25519_FP"* ]]
-    [ "$(wc -l < "${TMPDIR_TEST}/pool_known_hosts")" -eq 1 ]
+    [ "$(wc -l <"${TMPDIR_TEST}/pool_known_hosts")" -eq 1 ]
     grep -q "ssh-ed25519" "${TMPDIR_TEST}/pool_known_hosts"
 }
 
@@ -1170,11 +1172,11 @@ _two_key_scan() {
 _run_proxy_until_helper() {
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub" "${TMPDIR_TEST}/helper"
-    printf '#!/bin/sh\ncat "%s"\n' "${TMPDIR_TEST}/scan_out" > "${stub}/ssh-keyscan"
-    printf '#!/bin/sh\necho "$*" >> "%s/sshpass_args"\nexit 0\n' "$TMPDIR_TEST" > "${stub}/sshpass"
-    printf '#!/bin/sh\nexit 0\n' > "${stub}/ssh"
-    printf '#!/bin/sh\nexit 0\n' > "${stub}/expect"
-    cat > "${TMPDIR_TEST}/helper/xo-proxy-helper.exp" <<EOF
+    printf '#!/bin/sh\ncat "%s"\n' "${TMPDIR_TEST}/scan_out" >"${stub}/ssh-keyscan"
+    printf '#!/bin/sh\necho "$*" >> "%s/sshpass_args"\nexit 0\n' "$TMPDIR_TEST" >"${stub}/sshpass"
+    printf '#!/bin/sh\nexit 0\n' >"${stub}/ssh"
+    printf '#!/bin/sh\nexit 0\n' >"${stub}/expect"
+    cat >"${TMPDIR_TEST}/helper/xo-proxy-helper.exp" <<EOF
 #!/bin/sh
 echo "\${XO_HELPER_KNOWN_HOSTS}" > "${TMPDIR_TEST}/helper_known_hosts_var"
 cp "\${XO_HELPER_KNOWN_HOSTS}" "${TMPDIR_TEST}/helper_known_hosts" 2>/dev/null
@@ -1217,7 +1219,7 @@ EOF
     [ "$status" -eq 1 ]
     # The helper got the same pinned file, holding only the checked key.
     [ -s "${TMPDIR_TEST}/helper_known_hosts_var" ]
-    [ "$(wc -l < "${TMPDIR_TEST}/helper_known_hosts")" -eq 1 ]
+    [ "$(wc -l <"${TMPDIR_TEST}/helper_known_hosts")" -eq 1 ]
     grep -q "ssh-ed25519" "${TMPDIR_TEST}/helper_known_hosts"
     # And the run-scoped directory holding it is gone afterwards.
     [ ! -e "$(cat "${TMPDIR_TEST}/helper_known_hosts_var")" ]
@@ -1227,9 +1229,9 @@ EOF
     command -v expect >/dev/null || skip "expect not installed"
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub"
-    printf '#!/bin/sh\necho "$*" > "%s/ssh_args"\n' "$TMPDIR_TEST" > "${stub}/ssh"
+    printf '#!/bin/sh\necho "$*" > "%s/ssh_args"\n' "$TMPDIR_TEST" >"${stub}/ssh"
     chmod +x "${stub}/ssh"
-    echo "192.0.2.10 ssh-ed25519 AAAAFAKE" > "${TMPDIR_TEST}/pinned"
+    echo "192.0.2.10 ssh-ed25519 AAAAFAKE" >"${TMPDIR_TEST}/pinned"
 
     PATH="${stub}:${PATH}" XO_HELPER_HOST_PASSWORD=x XO_HELPER_XO_PASSWORD=y \
         XO_HELPER_KNOWN_HOSTS="${TMPDIR_TEST}/pinned" \
@@ -1246,7 +1248,7 @@ EOF
 _write_fake_pool_ssh() {
     local stub="${TMPDIR_TEST}/bin"
     mkdir -p "$stub"
-    cat > "${stub}/ssh" <<'EOF'
+    cat >"${stub}/ssh" <<'EOF'
 #!/bin/bash
 if [ "${FAKE_SSH_PASSWORD:-0}" = 1 ]; then
     printf "root@192.0.2.10's password: "
@@ -1289,7 +1291,7 @@ _run_proxy_helper() {
     # and sent nothing.
     [ $((SECONDS - start)) -lt 15 ]
     [ "$(head -1 "${TMPDIR_TEST}/session.log")" = \
-      "LINE:wget -qO /tmp/xo-proxy-deploy.sh https://xoa.io/proxy/deploy && bash /tmp/xo-proxy-deploy.sh; rm -f /tmp/xo-proxy-deploy.sh" ]
+        "LINE:wget -qO /tmp/xo-proxy-deploy.sh https://xoa.io/proxy/deploy && bash /tmp/xo-proxy-deploy.sh; rm -f /tmp/xo-proxy-deploy.sh" ]
     run grep -q '^PASSWORD:' "${TMPDIR_TEST}/session.log"
     [ "$status" -eq 1 ]
 }
@@ -1397,7 +1399,7 @@ _run_proxy_helper_capture() {
 # an error.
 @test "revoking the only key leaves an empty file, not a failure" {
     mkdir -p "${TMPDIR_TEST}/.ssh"
-    printf '%s\n' "ssh-ed25519 AAAADEPLOY install-xen-orchestra deploy (temporary)" > "$(_auth_keys)"
+    printf '%s\n' "ssh-ed25519 AAAADEPLOY install-xen-orchestra deploy (temporary)" >"$(_auth_keys)"
 
     run _revoke "ssh-ed25519 AAAADEPLOY install-xen-orchestra deploy (temporary)"
     [ "$status" -eq 0 ]
@@ -1635,9 +1637,9 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
     local body import_pos firmware_pos start_pos
     body=$(declare -f deploy_create_vm)
 
-    import_pos=$(awk '/deploy_import_vdi_from_url/ {print NR; exit}' <<< "$body")
-    firmware_pos=$(awk '/tpl_disk_supports_uefi/ {print NR; exit}' <<< "$body")
-    start_pos=$(awk '/vm-start/ {print NR; exit}' <<< "$body")
+    import_pos=$(awk '/deploy_import_vdi_from_url/ {print NR; exit}' <<<"$body")
+    firmware_pos=$(awk '/tpl_disk_supports_uefi/ {print NR; exit}' <<<"$body")
+    start_pos=$(awk '/vm-start/ {print NR; exit}' <<<"$body")
 
     [ -n "$import_pos" ]
     [ -n "$firmware_pos" ]
@@ -1678,7 +1680,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
     [[ "$body" == *"log_warning"* ]]
     # No exit and no return between finding the ISO absent and carrying on.
     local tools_block
-    tools_block=$(sed -n '/deploy_tools_vdi=\$(tpl_find_tools_iso)/,/vif-create/p' <<< "$body")
+    tools_block=$(sed -n '/deploy_tools_vdi=\$(tpl_find_tools_iso)/,/vif-create/p' <<<"$body")
     [ -n "$tools_block" ]
     [[ "$tools_block" != *"exit 1"* ]]
 }
@@ -1705,7 +1707,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
 
     local script="${DEPLOY_WORKDIR}/guest-tools-extracted.sh"
     sed -n '/^      #!\/bin\/bash/,/xe-guest-utilities/p' \
-        "${DEPLOY_WORKDIR}/cidata/user-data" | sed 's/^      //' > "$script"
+        "${DEPLOY_WORKDIR}/cidata/user-data" | sed 's/^      //' >"$script"
 
     # It parses as shell...
     bash -n "$script"
@@ -1763,7 +1765,7 @@ _sha_b() { printf 'b%.0s' $(seq 128); }
     # writes its password prompt. `&>/dev/null` there would hide the prompt and
     # read as a hang. Matched loosely because `declare -f` renormalises spacing.
     local fallback
-    fallback=$(grep -A1 'sshpass would avoid the second prompt' <<< "$body" | tail -1)
+    fallback=$(grep -A1 'sshpass would avoid the second prompt' <<<"$body" | tail -1)
     # The pool master's checked host key comes in through POOL_HOSTKEY_OPTS.
     [[ "$fallback" == *'ssh "${POOL_HOSTKEY_OPTS[@]}"'* ]]
     [[ "$fallback" != *"sshpass"* ]]

@@ -8,16 +8,18 @@ setup() {
     load_script
 
     CALLS="$BATS_TEST_TMPDIR/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 
     # Stand in for running under sudo: check_not_root refuses, as it does
     # when EUID is 0 (which a test can't set).
-    check_not_root() { echo "check_not_root" >> "$CALLS"; exit 1; }
-    self_update_script() { echo "self_update_script" >> "$CALLS"; }
-    acquire_lock() { echo "acquire_lock" >> "$CALLS"; }
-    show_help() { echo "show_help" >> "$CALLS"; }
-    run_menu() { echo "run_menu" >> "$CALLS"; }
-    show_status() { echo "show_status" >> "$CALLS"; }
+    check_not_root() {
+        echo "check_not_root" >>"$CALLS"; exit 1
+    }
+    self_update_script() { echo "self_update_script" >>"$CALLS"; }
+    acquire_lock() { echo "acquire_lock" >>"$CALLS"; }
+    show_help() { echo "show_help" >>"$CALLS"; }
+    run_menu() { echo "run_menu" >>"$CALLS"; }
+    show_status() { echo "show_status" >>"$CALLS"; }
 }
 
 @test "root is refused before self-update runs" {

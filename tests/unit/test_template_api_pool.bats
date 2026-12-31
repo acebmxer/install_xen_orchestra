@@ -11,7 +11,7 @@ setup() {
 
     S=$(mktemp -d)
     CALLS="$S/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 
     # XO lists pool A first; pool B's objects come after pool A's.
     POOLS='[
@@ -78,13 +78,13 @@ setup() {
     export POOLS PIFS TEMPLATES VDIS
 
     tpl_api_get() {
-        echo "GET $1" >> "$CALLS"
+        echo "GET $1" >>"$CALLS"
         case "$1" in
-            pools\?*)        printf '%s' "$POOLS" ;;
-            pifs\?*)         printf '%s' "$PIFS" ;;
+            pools\?*) printf '%s' "$POOLS" ;;
+            pifs\?*) printf '%s' "$PIFS" ;;
             vm-templates\?*) printf '%s' "$TEMPLATES" ;;
-            vdis\?*)         printf '%s' "$VDIS" ;;
-            *)               printf '{}' ;;
+            vdis\?*) printf '%s' "$VDIS" ;;
+            *) printf '{}' ;;
         esac
     }
 }
@@ -95,10 +95,10 @@ teardown() {
 
 @test "with two pools the operator is asked, and the SR and network come from the chosen pool" {
     deploy_choose() {
-        printf '%s\n' "$@" > "$S/choose"
+        printf '%s\n' "$@" >"$S/choose"
         DEPLOY_CHOICE="pool-B"
     }
-    tpl_api_resolve_targets > /dev/null 2>&1
+    tpl_api_resolve_targets >/dev/null 2>&1
     grep -qx 'pool-A|Pool A' "$S/choose"
     grep -qx 'pool-B|Pool B' "$S/choose"
     [ "$TPL_API_POOL_ID" = "pool-B" ]
@@ -114,10 +114,10 @@ teardown() {
     "name_label": "Pool B"
   }
 ]'
-    run tpl_api_resolve_targets < /dev/null
+    run tpl_api_resolve_targets </dev/null
     [ "$status" -eq 0 ]
     [[ "$output" == *"Pool B (only option)"* ]]
-    tpl_api_resolve_targets < /dev/null > /dev/null 2>&1
+    tpl_api_resolve_targets </dev/null >/dev/null 2>&1
     [ "$DEPLOY_SR_UUID" = "sr-B" ]
     [ "$DEPLOY_NETWORK_UUID" = "net-B" ]
 }
@@ -166,9 +166,11 @@ teardown() {
     tpl_build_ssh_key() { echo "ssh-ed25519 AAAA test"; }
     tpl_cloud_config() { echo "#cloud-config"; }
     tpl_api_vm_create_body() { echo "template=$2"; }
-    tpl_api_post() { echo "POST $1 $2" >> "$CALLS"; return 1; }
+    tpl_api_post() {
+        echo "POST $1 $2" >>"$CALLS"; return 1
+    }
     tpl_api_create_build_vm "x|Debian 13|trixie|https://example.invalid/i.raw|debian|tpl_prep_debian|4|bios" "Debian 13" \
-        > /dev/null 2>&1 || true
+        >/dev/null 2>&1 || true
     grep -qx 'POST pools/pool-B/actions/create_vm template=tpl-B' "$CALLS"
 }
 
@@ -176,12 +178,12 @@ teardown() {
     TPL_API_POOL_ID="pool-B"
     TPL_VM_UUID="vm-1"
     tpl_xo_cli() {
-        echo "xo-cli $*" >> "$CALLS"
+        echo "xo-cli $*" >>"$CALLS"
         # The by-name attempt fails, as it does on pools where the name does
         # not resolve, so the by-id lookup is what runs.
         [[ "$*" == *"cd_id=iso-"* ]]
     }
-    tpl_api_attach_tools_iso > /dev/null 2>&1
+    tpl_api_attach_tools_iso >/dev/null 2>&1
     grep -q 'cd_id=iso-B' "$CALLS"
     run grep -c 'cd_id=iso-A' "$CALLS"
     [ "$output" = "0" ]

@@ -9,14 +9,14 @@ setup() {
     load_script
 
     CALLS="$BATS_TEST_TMPDIR/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 
     check_not_root() { :; }
     self_update_script() { :; }
     acquire_lock() { :; }
     check_required_commands() { :; }
     load_config() { :; }
-    build_vm_templates() { echo "build_vm_templates" >> "$CALLS"; }
+    build_vm_templates() { echo "build_vm_templates" >>"$CALLS"; }
 }
 
 @test "--build-templates with --non-interactive is refused before the build starts" {
@@ -45,10 +45,10 @@ setup() {
 @test "--dry-run stops build_vm_templates before any check, prompt or pool call" {
     load_script
     DRY_RUN=true
-    tpl_check_local_deps() { echo "tpl_check_local_deps" >> "$CALLS"; }
-    tpl_prompt_selection() { echo "tpl_prompt_selection" >> "$CALLS"; }
-    tpl_select_build_method() { echo "tpl_select_build_method" >> "$CALLS"; }
-    dom0_xe() { echo "dom0_xe" >> "$CALLS"; }
+    tpl_check_local_deps() { echo "tpl_check_local_deps" >>"$CALLS"; }
+    tpl_prompt_selection() { echo "tpl_prompt_selection" >>"$CALLS"; }
+    tpl_select_build_method() { echo "tpl_select_build_method" >>"$CALLS"; }
+    dom0_xe() { echo "dom0_xe" >>"$CALLS"; }
 
     run build_vm_templates
     [ "$status" -eq 0 ]
@@ -60,8 +60,11 @@ setup() {
 @test "without --dry-run build_vm_templates goes on to the picker" {
     load_script
     DRY_RUN=false
-    tpl_check_local_deps() { echo "tpl_check_local_deps" >> "$CALLS"; }
-    tpl_prompt_selection() { echo "tpl_prompt_selection" >> "$CALLS"; TPL_SELECTED=(); }
+    tpl_check_local_deps() { echo "tpl_check_local_deps" >>"$CALLS"; }
+    tpl_prompt_selection() {
+        echo "tpl_prompt_selection" >>"$CALLS"
+        TPL_SELECTED=()
+    }
 
     run build_vm_templates
     [ "$status" -eq 0 ]

@@ -26,7 +26,7 @@ setup() {
         if [[ "$1" == "clone" ]]; then
             [[ "$STUB_CLONE" -eq 0 ]] || return "$STUB_CLONE"
             local target="${*: -1}"
-            mkdir -p "$target" && echo fresh > "$target/marker"
+            mkdir -p "$target" && echo fresh >"$target/marker"
             return 0
         fi
         return 0
@@ -79,9 +79,9 @@ rebuild_setup() {
     INSTALL_DIR="$BATS_TEST_TMPDIR/xen-orchestra"
     BACKUP_DIR="$BATS_TEST_TMPDIR/backups"
     mkdir -p "$INSTALL_DIR"
-    echo old > "$INSTALL_DIR/marker"
+    echo old >"$INSTALL_DIR/marker"
     SYSTEMCTL_LOG="$BATS_TEST_TMPDIR/systemctl.log"
-    systemctl() { echo "$*" >> "$SYSTEMCTL_LOG"; }
+    systemctl() { echo "$*" >>"$SYSTEMCTL_LOG"; }
     install_dir_git() { echo HEAD; }
     prompt_yes_no() { return 0; }
     snapshot_xo_vm() { :; }
@@ -89,7 +89,9 @@ rebuild_setup() {
     create_backup() { :; }
     get_previous_service_user() { echo root; }
     # First step after the swap: stop here.
-    install_nodejs() { echo "REACHED_BUILD"; exit 0; }
+    install_nodejs() {
+        echo "REACHED_BUILD"; exit 0
+    }
 }
 
 @test "rebuild: a failed clone keeps the current install and restarts XO" {
@@ -120,7 +122,7 @@ rebuild_setup() {
         esac
         if [[ "$1" == "clone" ]]; then
             [[ "$3" == "master" ]] || return 128
-            mkdir -p "${*: -1}" && echo fresh > "${*: -1}/marker"
+            mkdir -p "${*: -1}" && echo fresh >"${*: -1}/marker"
         fi
         return 0
     }

@@ -12,7 +12,7 @@ setup() {
     SSL_CERT_DIR="$BATS_TEST_TMPDIR/ssl"
     BACKUP_DIR="$BATS_TEST_TMPDIR/backups"
     CALLS="$BATS_TEST_TMPDIR/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 
     check_required_commands() { :; }
     check_not_root() { :; }
@@ -25,15 +25,19 @@ setup() {
     # sudo runs systemctl (stubbed below) and only records anything else, so
     # nothing on the test machine is removed.
     sudo() {
-        if [[ "$1" == systemctl ]]; then "$@"; else echo "sudo $*" >> "$CALLS"; fi
+        if [[ "$1" == systemctl ]]; then "$@"; else echo "sudo $*" >>"$CALLS"; fi
     }
     # An installed, enabled xo-server unit, as both the old
     # (list-unit-files) and new (cat) checks would see it.
     systemctl() {
-        echo "systemctl $*" >> "$CALLS"
+        echo "systemctl $*" >>"$CALLS"
         case "$1" in
-            cat) echo "[Unit]"; return 0 ;;
-            list-unit-files) echo "xo-server.service enabled enabled"; return 0 ;;
+            cat)
+                echo "[Unit]"; return 0
+                ;;
+            list-unit-files)
+                echo "xo-server.service enabled enabled"; return 0
+                ;;
         esac
         return 0
     }
@@ -49,7 +53,7 @@ setup() {
 
 @test "uninstall skips stop/disable when there is no xo-server unit" {
     systemctl() {
-        echo "systemctl $*" >> "$CALLS"
+        echo "systemctl $*" >>"$CALLS"
         [[ "$1" == cat ]] && return 1
         return 0
     }
@@ -68,13 +72,13 @@ purge_setup() {
     REDIS_DIR="$BATS_TEST_TMPDIR/redis"
     VALKEY_DIR="$BATS_TEST_TMPDIR/valkey"
     mkdir -p "$VALKEY_DIR/appendonlydir"
-    echo data > "$VALKEY_DIR/dump.rdb"
-    echo aof > "$VALKEY_DIR/appendonlydir/appendonly.aof"
+    echo data >"$VALKEY_DIR/dump.rdb"
+    echo aof >"$VALKEY_DIR/appendonlydir/appendonly.aof"
     # Only valkey is installed; it stops and starts cleanly unless STOP_RC
     # says otherwise.
     STOP_RC=0
     systemctl() {
-        echo "systemctl $*" >> "$CALLS"
+        echo "systemctl $*" >>"$CALLS"
         case "$1 $2" in
             "cat valkey.service") return 0 ;;
             cat\ *) return 1 ;;
@@ -82,7 +86,10 @@ purge_setup() {
         esac
         return 0
     }
-    find() { echo "find $*" >> "$CALLS"; command find "$@"; }
+    find() {
+        echo "find $*" >>"$CALLS"
+        command find "$@"
+    }
 }
 
 @test "purge: stops the valkey service, empties its data dir, keeps the dir, starts it again" {
@@ -112,7 +119,7 @@ purge_setup() {
 
 @test "uninstall: 'purge Redis data' purges both data dirs" {
     prompt_yes_no() { [[ "$1" == Proceed* || "$1" == *"purge Redis data"* ]]; }
-    purge_redis_data() { echo "purge $*" >> "$CALLS"; }
+    purge_redis_data() { echo "purge $*" >>"$CALLS"; }
     run cleanup_xo
     [ "$status" -eq 0 ]
     grep -q '^purge /var/lib/redis /var/lib/valkey$' "$CALLS"

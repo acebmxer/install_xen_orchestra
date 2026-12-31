@@ -12,7 +12,7 @@ setup() {
 
     S=$(mktemp -d)
     CALLS="$S/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 
     XO_API_TOKEN="test-token"
     TEMPLATE_BUILD_METHOD="auto"
@@ -40,16 +40,21 @@ setup() {
   }
 ]'
 
-    tpl_api_check_auth() { echo "auth" >> "$CALLS"; return 0; }
+    tpl_api_check_auth() {
+        echo "auth" >>"$CALLS"; return 0
+    }
     tpl_api_get() {
-        echo "GET $1" >> "$CALLS"
+        echo "GET $1" >>"$CALLS"
         case "$1" in
-            pools\?*)        printf '%s' "$POOLS" ;;
+            pools\?*) printf '%s' "$POOLS" ;;
             vm-templates\?*) printf '%s' "$TEMPLATES" ;;
-            *)               printf '{}' ;;
+            *) printf '{}' ;;
         esac
     }
-    deploy_choose() { echo "choose" >> "$CALLS"; DEPLOY_CHOICE="pool-B"; }
+    deploy_choose() {
+        echo "choose" >>"$CALLS"
+        DEPLOY_CHOICE="pool-B"
+    }
 }
 
 teardown() {
@@ -59,7 +64,7 @@ teardown() {
 # --- fetching what exists -------------------------------------------------
 
 @test "with a token, the chosen pool's templates are fetched once before the picker" {
-    tpl_api_prefetch_existing > /dev/null 2>&1
+    tpl_api_prefetch_existing >/dev/null 2>&1
     [ "$TPL_EXISTING_KNOWN" = "true" ]
     [ "$TPL_API_POOL_ID" = "pool-B" ]
     tpl_existing_label "Debian 13 (Trixie) Cloud-init"
@@ -71,7 +76,7 @@ teardown() {
 
 @test "TEMPLATE_BUILD_METHOD=ssh fetches nothing and shows no labels" {
     TEMPLATE_BUILD_METHOD=ssh
-    tpl_api_prefetch_existing > /dev/null 2>&1
+    tpl_api_prefetch_existing >/dev/null 2>&1
     [ "$TPL_EXISTING_KNOWN" = "false" ]
     [ ! -s "$CALLS" ]
     run tpl_existing_label "Debian 13 (Trixie) Cloud-init"
@@ -80,22 +85,24 @@ teardown() {
 
 @test "without a token nothing is fetched and nobody is asked" {
     XO_API_TOKEN=""
-    tpl_api_prefetch_existing > /dev/null 2>&1
+    tpl_api_prefetch_existing >/dev/null 2>&1
     [ "$TPL_EXISTING_KNOWN" = "false" ]
     [ ! -s "$CALLS" ]
 }
 
 @test "an XO that refuses the token gives no labels and no pool question" {
-    tpl_api_check_auth() { echo "auth" >> "$CALLS"; return 1; }
-    tpl_api_prefetch_existing > /dev/null 2>&1
+    tpl_api_check_auth() {
+        echo "auth" >>"$CALLS"; return 1
+    }
+    tpl_api_prefetch_existing >/dev/null 2>&1
     [ "$TPL_EXISTING_KNOWN" = "false" ]
     [ "$(cat "$CALLS")" = "auth" ]
 }
 
 @test "the pool chosen for the labels is the one the build uses, asked once" {
-    tpl_api_prefetch_existing > /dev/null 2>&1
+    tpl_api_prefetch_existing >/dev/null 2>&1
     PIFS='[]'
-    tpl_api_resolve_targets > /dev/null 2>&1 || true
+    tpl_api_resolve_targets >/dev/null 2>&1 || true
     [ "$(grep -c '^choose' "$CALLS")" -eq 1 ]
     [ "$DEPLOY_SR_UUID" = "sr-B" ]
 }
@@ -108,8 +115,10 @@ _picker_stubs() {
     menu_show_cursor() { :; }
     stty() { :; }
     menu_read_key() { MENU_KEY="QUIT"; }
-    dom0_xe() { echo "dom0_xe $*" >> "$CALLS"; }
-    tpl_template_exists() { echo "tpl_template_exists $*" >> "$CALLS"; return 0; }
+    dom0_xe() { echo "dom0_xe $*" >>"$CALLS"; }
+    tpl_template_exists() {
+        echo "tpl_template_exists $*" >>"$CALLS"; return 0
+    }
 }
 
 @test "the picker labels the row that is on the pool, and only that row" {
@@ -118,9 +127,9 @@ _picker_stubs() {
     TPL_EXISTING_NAMES="Debian 13 (Trixie) Cloud-init"
     run tpl_prompt_selection
     [ "$status" -eq 0 ]
-    [ "$(grep -c 'already on this pool' <<< "$output")" -eq 1 ]
+    [ "$(grep -c 'already on this pool' <<<"$output")" -eq 1 ]
     # The label sits beside the Debian 13 row.
-    grep -A1 'Debian 13 (Trixie)' <<< "$output" | grep -q 'already on this pool'
+    grep -A1 'Debian 13 (Trixie)' <<<"$output" | grep -q 'already on this pool'
 }
 
 @test "the pool label is on the template's own line, not a line of its own" {
@@ -131,8 +140,8 @@ _picker_stubs() {
     TPL_EXISTING_NAMES="Debian 13 (Trixie) Cloud-init"
     run tpl_prompt_selection
     [ "$status" -eq 0 ]
-    grep 'Debian 13 (Trixie)' <<< "$output" | grep -q '(login: debian).*already on this pool'
-    run grep -E '^[[:space:]]*(\x1b\[[0-9;]*m)*already on this pool' <<< "$output"
+    grep 'Debian 13 (Trixie)' <<<"$output" | grep -q '(login: debian).*already on this pool'
+    run grep -E '^[[:space:]]*(\x1b\[[0-9;]*m)*already on this pool' <<<"$output"
     [ "$status" -eq 1 ]
 }
 
@@ -150,7 +159,7 @@ _picker_stubs() {
 
 @test "a template that already exists is flagged as skipped" {
     tpl_template_exists_dispatch() { return 0; }
-    tpl_build_one "debian-13|Debian 13 (Trixie)|trixie|https://e/x.raw|debian|tpl_prep_debian|4|bios" > /dev/null 2>&1
+    tpl_build_one "debian-13|Debian 13 (Trixie)|trixie|https://e/x.raw|debian|tpl_prep_debian|4|bios" >/dev/null 2>&1
     [ "$TPL_SKIPPED" = "true" ]
 }
 
@@ -182,7 +191,9 @@ _picker_stubs() {
     tpl_template_name() { echo "$1"; }
     tpl_field() { echo "$1"; }
     prompt_yes_no() { return 0; }
-    tpl_build_one() { TPL_SKIPPED=false; return 0; }
+    tpl_build_one() {
+        TPL_SKIPPED=false; return 0
+    }
     run build_vm_templates
     [ "$status" -eq 0 ]
     [[ "$output" == *"Done. 2 template(s) built."* ]]

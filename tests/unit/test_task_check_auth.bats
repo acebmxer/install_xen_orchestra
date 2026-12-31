@@ -21,11 +21,11 @@ setup() {
     curl() {
         local out="" prev=""
         for a in "$@"; do
-            [[ "$prev" == "-K" ]] && sed -n 's/^cookie = "\(authenticationToken=[^"]*\)"$/\1/p' "$a" >> "$SEEN_TOKEN_FILE"
+            [[ "$prev" == "-K" ]] && sed -n 's/^cookie = "\(authenticationToken=[^"]*\)"$/\1/p' "$a" >>"$SEEN_TOKEN_FILE"
             [[ "$prev" == "--output" ]] && out="$a"
             prev="$a"
         done
-        [[ -n "$out" ]] && echo "[]" > "$out"
+        [[ -n "$out" ]] && echo "[]" >"$out"
         echo "200"
     }
     export -f curl
@@ -76,7 +76,7 @@ teardown() {
     unset -f curl
     local dir
     dir=$(mktemp -d)
-    cat > "${dir}/server.py" <<'PY'
+    cat >"${dir}/server.py" <<'PY'
 import base64, http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -97,7 +97,10 @@ s.serve_forever()
 PY
     python3 "${dir}/server.py" "${dir}/seen" "${dir}/port" &
     local server_pid=$! i
-    for i in $(seq 1 50); do [[ -s "${dir}/port" ]] && break; sleep 0.1; done
+    for i in $(seq 1 50); do
+        [[ -s "${dir}/port" ]] && break
+        sleep 0.1
+    done
     HTTPS_PORT=$(cat "${dir}/port")
     HTTP_PORT="$HTTPS_PORT"
     unset XO_API_TOKEN XO_TASK_CHECK_TOKEN

@@ -13,15 +13,15 @@ setup() {
 
     S=$(mktemp -d)
     CALLS="$S/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
     unset XO_DEPLOY_IMAGE_SHA512
 
     # An "origin": an image and its published SHA512SUMS (the default for an
     # unknown origin, which a file:// URL is).
     mkdir -p "$S/origin"
-    head -c 300000 /dev/urandom > "$S/origin/image.raw"
+    head -c 300000 /dev/urandom >"$S/origin/image.raw"
     cp "$S/origin/image.raw" "$S/origin/image.qcow2"
-    (cd "$S/origin" && sha512sum image.raw image.qcow2 > SHA512SUMS)
+    (cd "$S/origin" && sha512sum image.raw image.qcow2 >SHA512SUMS)
     RAW_URL="file://$S/origin/image.raw"
     QCOW_URL="file://$S/origin/image.qcow2"
     GOOD_RAW=$(sha512sum "$S/origin/image.raw" | awk '{print $1}')
@@ -42,7 +42,7 @@ teardown() {
 }
 
 @test "local mode: a corrupted file is refused" {
-    head -c 300000 /dev/urandom > "$S/bad.raw"
+    head -c 300000 /dev/urandom >"$S/bad.raw"
     run deploy_verify_image_checksum "$RAW_URL" "$S/bad.raw" local
     [ "$status" -eq 1 ]
     [[ "$output" == *"does not match its published checksum"* ]]
@@ -50,7 +50,7 @@ teardown() {
 
 @test "local mode: no published sums file warns and is not reported as verified" {
     rm "$S/origin/SHA512SUMS"
-    deploy_verify_image_checksum "$RAW_URL" "$S/origin/image.raw" local > "$S/out" 2>&1
+    deploy_verify_image_checksum "$RAW_URL" "$S/origin/image.raw" local >"$S/out" 2>&1
     grep -q "cannot be verified" "$S/out"
     [ "$DEPLOY_IMAGE_VERIFIED" = "false" ]
 }
@@ -59,12 +59,12 @@ teardown() {
     # Alpine's "<image>.sha512": the hash and nothing else, no filename.
     deploy_checksum_source() { printf 'image.qcow2.sha512 512'; }
     printf '%s\n' "$(sha512sum "$S/origin/image.qcow2" | awk '{print $1}')" \
-        > "$S/origin/image.qcow2.sha512"
-    deploy_verify_image_checksum "$QCOW_URL" "$S/origin/image.qcow2" local > "$S/out" 2>&1
+        >"$S/origin/image.qcow2.sha512"
+    deploy_verify_image_checksum "$QCOW_URL" "$S/origin/image.qcow2" local >"$S/out" 2>&1
     grep -q "image checksum verified" "$S/out"
     [ "$DEPLOY_IMAGE_VERIFIED" = "true" ]
 
-    head -c 300000 /dev/urandom > "$S/bad.qcow2"
+    head -c 300000 /dev/urandom >"$S/bad.qcow2"
     run deploy_verify_image_checksum "$QCOW_URL" "$S/bad.qcow2" local
     [ "$status" -eq 1 ]
     [[ "$output" == *"does not match its published checksum"* ]]
@@ -73,8 +73,8 @@ teardown() {
 @test "a bare digest in a shared sums file is never taken as this image's" {
     # A shared file names each image; a line with no name could be anyone's.
     printf '%s\n' "$(sha512sum "$S/origin/image.raw" | awk '{print $1}')" \
-        > "$S/origin/SHA512SUMS"
-    deploy_verify_image_checksum "$RAW_URL" "$S/origin/image.raw" local > "$S/out" 2>&1
+        >"$S/origin/SHA512SUMS"
+    deploy_verify_image_checksum "$RAW_URL" "$S/origin/image.raw" local >"$S/out" 2>&1
     grep -q "cannot be verified" "$S/out"
     [ "$DEPLOY_IMAGE_VERIFIED" = "false" ]
 }
@@ -123,10 +123,13 @@ teardown() {
     # Seen live: "dd.err: No such file or directory" over the progress bar.
     # The poll read dd's progress file before the background pipeline had
     # created it; a slow mkfifo (only run with --digest) makes that certain.
-    mkfifo() { sleep 1; command mkfifo "$@"; }
+    mkfifo() {
+        sleep 1
+        command mkfifo "$@"
+    }
     local code="" digest="" rc=0
     deploy_curl_stream_with_progress --digest 512 digest \
-        "$RAW_URL" "" code -s -T - "file://$S/received" 2> "$S/err" || rc=$?
+        "$RAW_URL" "" code -s -T - "file://$S/received" 2>"$S/err" || rc=$?
     [ "$rc" -eq 0 ]
     [ "$digest" = "$GOOD_RAW" ]
     run grep -c 'No such file' "$S/err"
@@ -148,25 +151,28 @@ teardown() {
 _stub_xo_upload() {
     TPL_API_BASE_USED="https://xo.invalid"
     DEPLOY_SR_UUID="sr"
-    DEPLOY_WORKDIR="$S/work"; mkdir -p "$DEPLOY_WORKDIR"
+    DEPLOY_WORKDIR="$S/work"
+    mkdir -p "$DEPLOY_WORKDIR"
     xo_cookie_config() { :; }
     _vdi_resp() {
         local a out=""
-        while (( $# )); do
+        while (($#)); do
             [[ "$1" == "--output" ]] && out="$2"
             shift
         done
-        printf '{"id":"0a1b2c3d-0000-4000-8000-000000000001"}' > "$out"
+        printf '{"id":"0a1b2c3d-0000-4000-8000-000000000001"}' >"$out"
     }
     deploy_curl_stream_with_progress() {
-        echo "stream" >> "$CALLS"
-        [[ "$1" == "--digest" ]] && { printf -v "$3" '%s' "$FAKE_DIGEST"; shift 3; }
+        echo "stream" >>"$CALLS"
+        [[ "$1" == "--digest" ]] && {
+            printf -v "$3" '%s' "$FAKE_DIGEST"; shift 3
+        }
         printf -v "$3" '%s' "200"
         shift 3
         _vdi_resp "$@"
     }
     deploy_curl_upload_with_progress() {
-        echo "upload" >> "$CALLS"
+        echo "upload" >>"$CALLS"
         printf -v "$3" '%s' "200"
         shift 3
         _vdi_resp "$@"
@@ -178,7 +184,10 @@ _stub_xo_upload() {
     }
     qemu-img() {
         case "$1" in
-            convert) echo "qemu-img convert" >> "$CALLS"; cp "$6" "$7" ;;
+            convert)
+                echo "qemu-img convert" >>"$CALLS"
+                cp "$6" "$7"
+                ;;
             *) : ;;
         esac
     }
@@ -195,7 +204,7 @@ _stub_xo_upload() {
 @test "API path, raw image: a stream whose digest differs fails, leaving the disk id for cleanup" {
     _stub_xo_upload
     FAKE_DIGEST=$(printf '0%.0s' {1..128})
-    tpl_api_import_image "Debian test" "$RAW_URL" > "$S/out" 2>&1 && false
+    tpl_api_import_image "Debian test" "$RAW_URL" >"$S/out" 2>&1 && false
     grep -q "does not match its published checksum" "$S/out"
     # tpl_api_cleanup_failed_build deletes the disk named here.
     [ "$TPL_ROOT_VDI" = "0a1b2c3d-0000-4000-8000-000000000001" ]
@@ -214,7 +223,7 @@ _stub_xo_upload() {
 
 @test "API path, qcow2 image: a corrupted download is never converted or uploaded" {
     _stub_xo_upload
-    head -c 300000 /dev/urandom > "$S/origin/image.qcow2"
+    head -c 300000 /dev/urandom >"$S/origin/image.qcow2"
     run tpl_api_import_image "Ubuntu test" "$QCOW_URL"
     [ "$status" -eq 1 ]
     [[ "$output" == *"does not match its published checksum"* ]]

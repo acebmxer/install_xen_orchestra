@@ -20,7 +20,7 @@ teardown() {
 # answers slowly, so a test can look at curl's command line while it waits.
 _start_cookie_server() {
     command -v python3 >/dev/null || skip "python3 not installed"
-    cat > "${TMPDIR_TEST}/server.py" <<'PY'
+    cat >"${TMPDIR_TEST}/server.py" <<'PY'
 import http.server, sys, time
 log = sys.argv[1]
 class H(http.server.BaseHTTPRequestHandler):
@@ -76,14 +76,14 @@ PY
     HTTP_PORT="$SERVER_PORT"
     NON_INTERACTIVE=true
 
-    check_active_xo_tasks > "${TMPDIR_TEST}/out" 2>&1 &
+    check_active_xo_tasks >"${TMPDIR_TEST}/out" 2>&1 &
     local check_pid=$! i p
-    : > "${TMPDIR_TEST}/cmdlines"
+    : >"${TMPDIR_TEST}/cmdlines"
     for i in $(seq 1 40); do
         for p in /proc/[0-9]*; do
             [[ "$(command cat "$p/comm" 2>/dev/null)" == "curl" ]] || continue
-            tr '\0' ' ' < "$p/cmdline" >> "${TMPDIR_TEST}/cmdlines" 2>/dev/null
-            echo >> "${TMPDIR_TEST}/cmdlines"
+            tr '\0' ' ' <"$p/cmdline" >>"${TMPDIR_TEST}/cmdlines" 2>/dev/null
+            echo >>"${TMPDIR_TEST}/cmdlines"
         done
         sleep 0.05
     done
@@ -99,7 +99,7 @@ PY
 @test "xo_cli_write_config keeps existing settings and writes the file 0600" {
     command -v node >/dev/null || skip "node not installed"
     mkdir -p "${TMPDIR_TEST}/xo-cli"
-    printf '{"clientId":"keepme","other":1,"token":"old"}' > "${TMPDIR_TEST}/xo-cli/config.json"
+    printf '{"clientId":"keepme","other":1,"token":"old"}' >"${TMPDIR_TEST}/xo-cli/config.json"
     chmod 644 "${TMPDIR_TEST}/xo-cli/config.json"
     local tok='new"tok\en'
 
@@ -132,7 +132,7 @@ PY
 
 @test "XO_DEBUG's trace leaves out the config file's secrets" {
     CONFIG_FILE="${TMPDIR_TEST}/xo-config.cfg"
-    cat > "$CONFIG_FILE" <<'EOF'
+    cat >"$CONFIG_FILE" <<'EOF'
 CONFIG_VERSION=99
 XO_API_TOKEN=trace-secret-token
 XO_TASK_CHECK_PASS=trace-secret-pass
@@ -141,7 +141,7 @@ EOF
     migrate_config() { :; }
 
     set -x
-    load_config 2> "${TMPDIR_TEST}/trace"
+    load_config 2>"${TMPDIR_TEST}/trace"
     set +x
 
     [ -s "${TMPDIR_TEST}/trace" ]
@@ -160,14 +160,16 @@ EOF
     systemd-detect-virt() { echo "xen"; }
     # shellcheck disable=SC2317
     cat() {
-        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then echo "vm-uuid-123"; return 0; fi
+        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then
+            echo "vm-uuid-123"; return 0
+        fi
         command cat "$@"
     }
 
     set -x
-    check_active_xo_tasks > /dev/null 2> "${TMPDIR_TEST}/trace" || true
-    snapshot_xo_vm "pre-update" > /dev/null 2>> "${TMPDIR_TEST}/trace" || true
-    { : trace-was-on; } 2>> "${TMPDIR_TEST}/trace"
+    check_active_xo_tasks >/dev/null 2>"${TMPDIR_TEST}/trace" || true
+    snapshot_xo_vm "pre-update" >/dev/null 2>>"${TMPDIR_TEST}/trace" || true
+    { : trace-was-on; } 2>>"${TMPDIR_TEST}/trace"
     set +x
 
     grep -q "trace-was-on" "${TMPDIR_TEST}/trace"
@@ -181,10 +183,10 @@ EOF
     # the helper's environment were traced with the passwords in them. Runs
     # the real function as far as the helper, with ssh/sshpass/expect stubbed.
     mkdir -p "${TMPDIR_TEST}/bin" "${TMPDIR_TEST}/helper"
-    printf '#!/bin/bash\nexit 0\n' > "${TMPDIR_TEST}/bin/sshpass"
-    printf '#!/bin/bash\nexit 0\n' > "${TMPDIR_TEST}/bin/ssh"
-    printf '#!/bin/bash\nexit 0\n' > "${TMPDIR_TEST}/bin/expect"
-    printf '#!/bin/bash\necho CAPTURED_VALUES:\nexit 0\n' > "${TMPDIR_TEST}/helper/xo-proxy-helper.exp"
+    printf '#!/bin/bash\nexit 0\n' >"${TMPDIR_TEST}/bin/sshpass"
+    printf '#!/bin/bash\nexit 0\n' >"${TMPDIR_TEST}/bin/ssh"
+    printf '#!/bin/bash\nexit 0\n' >"${TMPDIR_TEST}/bin/expect"
+    printf '#!/bin/bash\necho CAPTURED_VALUES:\nexit 0\n' >"${TMPDIR_TEST}/helper/xo-proxy-helper.exp"
     chmod +x "${TMPDIR_TEST}"/bin/* "${TMPDIR_TEST}/helper/xo-proxy-helper.exp"
 
     run bash -c '
@@ -227,9 +229,9 @@ EOF
 make_fake_xo_cli() {
     FAKE_CLI="${TMPDIR_TEST}/fake/xo-cli"
     mkdir -p "${FAKE_CLI}/node_modules/xo-lib" "${TMPDIR_TEST}/bin" "${TMPDIR_TEST}/xo-cli"
-    : > "${FAKE_CLI}/index.mjs"
-    printf '{"main":"index.js"}' > "${FAKE_CLI}/node_modules/xo-lib/package.json"
-    cat > "${FAKE_CLI}/node_modules/xo-lib/index.js" <<'JS'
+    : >"${FAKE_CLI}/index.mjs"
+    printf '{"main":"index.js"}' >"${FAKE_CLI}/node_modules/xo-lib/package.json"
+    cat >"${FAKE_CLI}/node_modules/xo-lib/index.js" <<'JS'
 const fs = require("fs");
 class Xo {
   constructor(o) { this.o = o; }
@@ -246,7 +248,7 @@ exports.default = Xo;
 JS
     ln -s "${FAKE_CLI}/index.mjs" "${TMPDIR_TEST}/bin/xo-cli"
     printf '{"server":"wss://xo.example.test","token":"api-tok","allowUnauthorized":true}' \
-        > "${TMPDIR_TEST}/xo-cli/config.json"
+        >"${TMPDIR_TEST}/xo-cli/config.json"
     PATH="${TMPDIR_TEST}/bin:$PATH"
     export FAKE_XO_LOG="${TMPDIR_TEST}/call.json"
 }

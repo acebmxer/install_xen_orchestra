@@ -30,8 +30,12 @@ set -uo pipefail
 # Output helpers
 # ---------------------------------------------------------------------------
 
-RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'
-BLUE=$'\033[0;34m'; BOLD=$'\033[1m'; NC=$'\033[0m'
+RED=$'\033[0;31m'
+GREEN=$'\033[0;32m'
+YELLOW=$'\033[1;33m'
+BLUE=$'\033[0;34m'
+BOLD=$'\033[1m'
+NC=$'\033[0m'
 
 PASS_COUNT=0
 FAIL_COUNT=0
@@ -39,14 +43,25 @@ SKIP_COUNT=0
 FAILED_PROBES=()
 WORKING_TRANSPORTS=()
 
-info()  { echo "${BLUE}[INFO]${NC} $*"; }
-warn()  { echo "${YELLOW}[WARN]${NC} $*"; }
-die()   { echo "${RED}[FATAL]${NC} $*" >&2; exit 1; }
+info() { echo "${BLUE}[INFO]${NC} $*"; }
+warn() { echo "${YELLOW}[WARN]${NC} $*"; }
+die() {
+    echo "${RED}[FATAL]${NC} $*" >&2; exit 1
+}
 
-probe_start() { echo ""; echo "${BOLD}── $* ${NC}"; }
+probe_start() {
+    echo ""
+    echo "${BOLD}── $* ${NC}"
+}
 
-pass() { echo "  ${GREEN}PASS${NC}  $*"; PASS_COUNT=$((PASS_COUNT + 1)); }
-skip() { echo "  ${YELLOW}SKIP${NC}  $*"; SKIP_COUNT=$((SKIP_COUNT + 1)); }
+pass() {
+    echo "  ${GREEN}PASS${NC}  $*"
+    PASS_COUNT=$((PASS_COUNT + 1))
+}
+skip() {
+    echo "  ${YELLOW}SKIP${NC}  $*"
+    SKIP_COUNT=$((SKIP_COUNT + 1))
+}
 fail() {
     echo "  ${RED}FAIL${NC}  $*"
     FAIL_COUNT=$((FAIL_COUNT + 1))
@@ -104,19 +119,41 @@ EOF
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --host)  POOL_HOST="${2:-}"; shift 2 ;;
-        --user)  POOL_USER="${2:-}"; shift 2 ;;
-        --key)   POOL_KEY="${2:-}";  shift 2 ;;
-        --sr)    SR_UUID="${2:-}";   shift 2 ;;
-        --image) IMAGE_URL="${2:-}"; shift 2 ;;
-        --payload-mb) PAYLOAD_MB="${2:-}"; shift 2 ;;
-        --keep)  KEEP=true; shift ;;
-        --help|-h) usage; exit 0 ;;
-        *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
+        --host)
+            POOL_HOST="${2:-}"; shift 2
+            ;;
+        --user)
+            POOL_USER="${2:-}"; shift 2
+            ;;
+        --key)
+            POOL_KEY="${2:-}"; shift 2
+            ;;
+        --sr)
+            SR_UUID="${2:-}"; shift 2
+            ;;
+        --image)
+            IMAGE_URL="${2:-}"; shift 2
+            ;;
+        --payload-mb)
+            PAYLOAD_MB="${2:-}"; shift 2
+            ;;
+        --keep)
+            KEEP=true; shift
+            ;;
+        --help | -h)
+            usage; exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage; exit 1
+            ;;
     esac
 done
 
-[[ -n "$POOL_HOST" ]] || { usage; die "--host is required"; }
+[[ -n "$POOL_HOST" ]] || {
+    usage
+    die "--host is required"
+}
 
 # Validate everything that later reaches a shell — locally or, worse, on the
 # pool master. These are all interpolated into command strings, so a value
@@ -134,7 +171,7 @@ fi
 # The image URL is single-quoted inside a remote command; a single quote would
 # close it, and whitespace is never valid in a URL anyway.
 case "$IMAGE_URL" in
-    http://*|https://*) ;;
+    http://* | https://*) ;;
     *) die "--image must be an http(s) URL, got: ${IMAGE_URL}" ;;
 esac
 [[ "$IMAGE_URL" != *"'"* && "$IMAGE_URL" != *[[:space:]]* ]] \
@@ -217,7 +254,7 @@ cleanup() {
     echo ""
     if [[ "$KEEP" == "true" ]]; then
         warn "--keep given; leaving created objects in place:"
-        [[ ${#CREATED_VMS[@]}  -gt 0 ]] && warn "  VMs:  ${CREATED_VMS[*]}"
+        [[ ${#CREATED_VMS[@]} -gt 0 ]] && warn "  VMs:  ${CREATED_VMS[*]}"
         [[ ${#CREATED_VDIS[@]} -gt 0 ]] && warn "  VDIs: ${CREATED_VDIS[*]}"
     else
         if [[ ${#CREATED_VMS[@]} -gt 0 || ${#CREATED_VDIS[@]} -gt 0 ]]; then
@@ -291,7 +328,7 @@ transport_verdict() {
 
     if [[ $rc -ne 0 ]]; then
         fail "${desc}"
-        [[ -n "$err" ]] && detail "error: $(head -3 <<< "$err" | tr '\n' ' ')"
+        [[ -n "$err" ]] && detail "error: $(head -3 <<<"$err" | tr '\n' ' ')"
         return 1
     fi
 
@@ -324,7 +361,9 @@ try_transport() {
     local label="$1" desc="$2" cmd="$3"
     local vdi
 
-    make_scratch_vdi "$label" || { fail "${desc}: could not create a scratch VDI"; return 1; }
+    make_scratch_vdi "$label" || {
+        fail "${desc}: could not create a scratch VDI"; return 1
+    }
     vdi="$SCRATCH_VDI"
 
     local err rc=0
@@ -345,7 +384,9 @@ try_transport_local() {
     local label="$1" desc="$2"; shift 2
     local vdi
 
-    make_scratch_vdi "$label" || { fail "${desc}: could not create a scratch VDI"; return 1; }
+    make_scratch_vdi "$label" || {
+        fail "${desc}: could not create a scratch VDI"; return 1
+    }
     vdi="$SCRATCH_VDI"
 
     local -a argv=()
@@ -392,7 +433,7 @@ pass "Host: ${HOST_NAME:-unknown} — ${HOST_VER:-version unknown}"
 
 DOM0_FREE=$(dom0 "df -BM --output=avail /var/tmp 2>/dev/null | tail -1 | tr -d ' M'" | tr -d '\r')
 if [[ -n "$DOM0_FREE" ]]; then
-    if (( DOM0_FREE > 4096 )); then
+    if ((DOM0_FREE > 4096)); then
         pass "dom0 has ${DOM0_FREE} MiB free in /var/tmp (enough to stage a 3 GiB image)"
     else
         warn "dom0 has only ${DOM0_FREE} MiB free in /var/tmp"
@@ -416,7 +457,7 @@ if [[ -z "$SR_LIST" ]]; then
     fail "No user SRs found — deploy would have nowhere to put the VM"
 else
     pass "Found $(echo "$SR_LIST" | wc -l) usable SR(s):"
-    while IFS= read -r line; do echo "          ${line#*|}"; done <<< "$SR_LIST"
+    while IFS= read -r line; do echo "          ${line#*|}"; done <<<"$SR_LIST"
 fi
 
 NET_LIST=$(dom0 'for u in $(xe network-list params=uuid --minimal | tr "," " "); do
@@ -431,7 +472,7 @@ else
 fi
 
 if [[ -z "$SR_UUID" && -n "$SR_LIST" ]]; then
-    SR_UUID=$(head -1 <<< "$SR_LIST" | cut -d'|' -f1)
+    SR_UUID=$(head -1 <<<"$SR_LIST" | cut -d'|' -f1)
     info "Using SR ${SR_UUID} for scratch VDIs"
 fi
 [[ -n "$SR_UUID" ]] || die "no SR available; pass --sr UUID"
@@ -445,9 +486,9 @@ if [[ -z "$IMG_HEAD" ]]; then
     fail "Pool master cannot reach ${IMAGE_URL}"
     detail "deploy streams the cloud image from the host, so this must work"
 else
-    IMG_LEN=$(grep -i '^content-length:' <<< "$IMG_HEAD" | tail -1 | awk '{print $2}')
+    IMG_LEN=$(grep -i '^content-length:' <<<"$IMG_HEAD" | tail -1 | awk '{print $2}')
     if [[ -n "$IMG_LEN" ]]; then
-        pass "Image reachable ($(( IMG_LEN / 1048576 )) MiB)"
+        pass "Image reachable ($((IMG_LEN / 1048576)) MiB)"
     else
         pass "Image reachable (size not reported)"
     fi
@@ -502,7 +543,7 @@ PAYLOAD_MD5=$(md5sum "$LOCAL_PAYLOAD" | cut -d' ' -f1)
 # Push the same payload to dom0. This also proves SSH stdin streaming works at
 # all, independently of xe — so if the xe-over-stdin transport fails we know
 # the transport is the problem, not the pipe.
-if dom0 "cat > ${REMOTE_PAYLOAD}" < "$LOCAL_PAYLOAD"; then
+if dom0 "cat > ${REMOTE_PAYLOAD}" <"$LOCAL_PAYLOAD"; then
     REMOTE_MD5=$(dom0 "md5sum ${REMOTE_PAYLOAD} | cut -d' ' -f1" | tr -d '\r')
     if [[ "$REMOTE_MD5" == "$PAYLOAD_MD5" ]]; then
         pass "SSH stdin streaming works (payload staged on dom0 intact)"
@@ -525,13 +566,16 @@ VDI_B="$SCRATCH_VDI"
 if [[ -z "$VDI_B" ]]; then
     fail "B: could not create a scratch VDI"
 else
-    ERR_B=$(dom0 "xe vdi-import uuid=${VDI_B} filename=/dev/stdin format=raw" < "$LOCAL_PAYLOAD" 2>&1 >/dev/null)
+    ERR_B=$(dom0 "xe vdi-import uuid=${VDI_B} filename=/dev/stdin format=raw" <"$LOCAL_PAYLOAD" 2>&1 >/dev/null)
     if [[ $? -ne 0 ]]; then
         fail "B: xe vdi-import over SSH stdin"
-        [[ -n "$ERR_B" ]] && detail "error: $(head -3 <<< "$ERR_B" | tr '\n' ' ')"
+        [[ -n "$ERR_B" ]] && detail "error: $(head -3 <<<"$ERR_B" | tr '\n' ' ')"
     else
         verify_vdi "$VDI_B" "$PAYLOAD_MD5" \
-            && { pass "B: xe vdi-import over SSH stdin"; WORKING_TRANSPORTS+=("B: xe vdi-import over SSH stdin"); } \
+            && {
+                pass "B: xe vdi-import over SSH stdin"
+                WORKING_TRANSPORTS+=("B: xe vdi-import over SSH stdin")
+            } \
             || fail "B: transfer succeeded but the data does not match"
     fi
 fi
@@ -599,12 +643,12 @@ else
         if [[ -z "$VBDS" ]]; then
             pass "Template provisions no disks (deploy attaches its own at device 0)"
         else
-            VBD_COUNT=$(tr ',' '\n' <<< "$VBDS" | grep -c .)
+            VBD_COUNT=$(tr ',' '\n' <<<"$VBDS" | grep -c .)
             pass "Template provisioned ${VBD_COUNT} disk(s) — deploy removes them first"
         fi
 
         if xe_ "vm-param-set uuid=${VM} VCPUs-max=2" >/dev/null 2>&1 \
-           && xe_ "vm-param-set uuid=${VM} VCPUs-at-startup=2" >/dev/null 2>&1; then
+            && xe_ "vm-param-set uuid=${VM} VCPUs-at-startup=2" >/dev/null 2>&1; then
             pass "vCPU parameters accepted"
         else
             fail "Setting VCPUs-max / VCPUs-at-startup failed"
@@ -617,7 +661,7 @@ else
         fi
 
         if xe_ "vm-param-set uuid=${VM} HVM-boot-policy='BIOS order'" >/dev/null 2>&1 \
-           && xe_ "vm-param-set uuid=${VM} HVM-boot-params:order=c" >/dev/null 2>&1; then
+            && xe_ "vm-param-set uuid=${VM} HVM-boot-params:order=c" >/dev/null 2>&1; then
             BOOT_POLICY=$(xe_ "vm-param-get uuid=${VM} param-name=HVM-boot-policy" 2>/dev/null)
             pass "Boot policy set to '${BOOT_POLICY}' with disk-only order"
         else
@@ -635,7 +679,7 @@ else
         fi
 
         if [[ -n "$NET_LIST" ]]; then
-            NET_UUID=$(head -1 <<< "$NET_LIST" | cut -d'|' -f1)
+            NET_UUID=$(head -1 <<<"$NET_LIST" | cut -d'|' -f1)
             if xe_ "vif-create vm-uuid=${VM} network-uuid=${NET_UUID} device=0" >/dev/null 2>&1; then
                 pass "vif-create attached an interface at device 0"
             else

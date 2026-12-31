@@ -17,7 +17,7 @@ setup() {
 _snap_json() {
     local out="[" first=true entry id name_label snap_time
     for entry in "$@"; do
-        IFS=':' read -r id name_label snap_time <<< "$entry"
+        IFS=':' read -r id name_label snap_time <<<"$entry"
         [[ "$first" == true ]] || out+=","
         first=false
         out+="{\"id\":\"${id}\",\"name_label\":\"${name_label}\",\"snapshot_time\":${snap_time}}"
@@ -50,7 +50,7 @@ _snap_json() {
         for a in "$@"; do
             case "$a" in
                 */rest/v0/vm-snapshots/*)
-                    basename "$a" >> "$DELETED_IDS_FILE"
+                    basename "$a" >>"$DELETED_IDS_FILE"
                     echo "204"
                     return 0
                     ;;
@@ -76,7 +76,7 @@ _snap_json() {
 @test "deletes a snapshot older than SNAPSHOT_RETENTION_DAYS even when under SNAPSHOT_KEEP" {
     local now
     now=$(date +%s)
-    SNAPSHOT_KEEP=10  # count alone would keep both
+    SNAPSHOT_KEEP=10 # count alone would keep both
     local list
     list=$(_snap_json \
         "old1:xo-install-pre-rebuild-1:$((now - (20 * 86400)))" \
@@ -86,12 +86,14 @@ _snap_json() {
     # shellcheck disable=SC2317
     curl() {
         for a in "$@"; do
-            [[ "$a" == "-G" ]] && { echo "$list"; return 0; }
+            [[ "$a" == "-G" ]] && {
+                echo "$list"; return 0
+            }
         done
         for a in "$@"; do
             case "$a" in
                 */rest/v0/vm-snapshots/*)
-                    basename "$a" >> "$DELETED_IDS_FILE"
+                    basename "$a" >>"$DELETED_IDS_FILE"
                     echo "200"
                     return 0
                     ;;
@@ -123,12 +125,14 @@ _snap_json() {
     # shellcheck disable=SC2317
     curl() {
         for a in "$@"; do
-            [[ "$a" == "-G" ]] && { echo "$list"; return 0; }
+            [[ "$a" == "-G" ]] && {
+                echo "$list"; return 0
+            }
         done
         for a in "$@"; do
             case "$a" in
                 */rest/v0/vm-snapshots/*)
-                    basename "$a" >> "$DELETED_IDS_FILE"
+                    basename "$a" >>"$DELETED_IDS_FILE"
                     echo "204"
                     return 0
                     ;;
@@ -153,7 +157,9 @@ _snap_json() {
     # shellcheck disable=SC2317
     curl() {
         for a in "$@"; do
-            [[ "$a" == "-G" ]] && { echo "[]"; return 0; }
+            [[ "$a" == "-G" ]] && {
+                echo "[]"; return 0
+            }
         done
         echo "000"
     }
@@ -176,7 +182,9 @@ _snap_json() {
     # shellcheck disable=SC2317
     curl() {
         for a in "$@"; do
-            [[ "$a" == "-G" ]] && { echo "$list"; return 0; }
+            [[ "$a" == "-G" ]] && {
+                echo "$list"; return 0
+            }
         done
         for a in "$@"; do
             case "$a" in
@@ -185,7 +193,7 @@ _snap_json() {
                     return 0
                     ;;
                 */rest/v0/vm-snapshots/*)
-                    basename "$a" >> "$DELETED_IDS_FILE"
+                    basename "$a" >>"$DELETED_IDS_FILE"
                     echo "204"
                     return 0
                     ;;
@@ -205,11 +213,15 @@ _snap_json() {
 
 @test "snapshot_xo_vm uses XO_API_TOKEN when only that is set" {
     # shellcheck disable=SC2317
-    systemd-detect-virt() { echo "xen"; return 0; }
+    systemd-detect-virt() {
+        echo "xen"; return 0
+    }
     export -f systemd-detect-virt
     # shellcheck disable=SC2317
     cat() {
-        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then echo "vm-uuid-123"; return 0; fi
+        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then
+            echo "vm-uuid-123"; return 0
+        fi
         command cat "$@"
     }
     export -f cat
@@ -224,10 +236,12 @@ _snap_json() {
         # xo_cookie_config), not on the command line.
         local prev=""
         for a in "$@"; do
-            [[ "$prev" == "-K" ]] && sed -n 's/^cookie = "\(authenticationToken=[^"]*\)"$/\1/p' "$a" >> "$SEEN_TOKEN_FILE"
+            [[ "$prev" == "-K" ]] && sed -n 's/^cookie = "\(authenticationToken=[^"]*\)"$/\1/p' "$a" >>"$SEEN_TOKEN_FILE"
             prev="$a"
         done
-        for a in "$@"; do [[ "$a" == "-G" ]] && { echo "[]"; return 0; }; done
+        for a in "$@"; do [[ "$a" == "-G" ]] && {
+            echo "[]"; return 0
+        }; done
         echo "200"
     }
     export -f curl
@@ -241,11 +255,15 @@ _snap_json() {
 
 @test "snapshot_xo_vm falls back to XO_TASK_CHECK_TOKEN when XO_API_TOKEN is unset" {
     # shellcheck disable=SC2317
-    systemd-detect-virt() { echo "xen"; return 0; }
+    systemd-detect-virt() {
+        echo "xen"; return 0
+    }
     export -f systemd-detect-virt
     # shellcheck disable=SC2317
     cat() {
-        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then echo "vm-uuid-123"; return 0; fi
+        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then
+            echo "vm-uuid-123"; return 0
+        fi
         command cat "$@"
     }
     export -f cat
@@ -260,10 +278,12 @@ _snap_json() {
         # xo_cookie_config), not on the command line.
         local prev=""
         for a in "$@"; do
-            [[ "$prev" == "-K" ]] && sed -n 's/^cookie = "\(authenticationToken=[^"]*\)"$/\1/p' "$a" >> "$SEEN_TOKEN_FILE"
+            [[ "$prev" == "-K" ]] && sed -n 's/^cookie = "\(authenticationToken=[^"]*\)"$/\1/p' "$a" >>"$SEEN_TOKEN_FILE"
             prev="$a"
         done
-        for a in "$@"; do [[ "$a" == "-G" ]] && { echo "[]"; return 0; }; done
+        for a in "$@"; do [[ "$a" == "-G" ]] && {
+            echo "[]"; return 0
+        }; done
         echo "200"
     }
     export -f curl
@@ -277,11 +297,15 @@ _snap_json() {
 
 @test "snapshot_xo_vm skips with no error when neither token is set" {
     # shellcheck disable=SC2317
-    systemd-detect-virt() { echo "xen"; return 0; }
+    systemd-detect-virt() {
+        echo "xen"; return 0
+    }
     export -f systemd-detect-virt
     # shellcheck disable=SC2317
     cat() {
-        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then echo "vm-uuid-123"; return 0; fi
+        if [[ "$1" == "/sys/hypervisor/uuid" ]]; then
+            echo "vm-uuid-123"; return 0
+        fi
         command cat "$@"
     }
     export -f cat

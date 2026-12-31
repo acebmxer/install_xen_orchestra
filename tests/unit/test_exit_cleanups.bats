@@ -48,7 +48,10 @@ run_cleanup_case() {
     '
     [ "$status" -eq 0 ]
     local d n=0
-    while read -r d; do [ ! -e "$d" ]; n=$((n + 1)); done < "$out/dirs"
+    while read -r d; do
+        [ ! -e "$d" ]
+        n=$((n + 1))
+    done <"$out/dirs"
     [ "$n" -eq 2 ]
 }
 

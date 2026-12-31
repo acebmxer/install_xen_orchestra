@@ -14,7 +14,7 @@ setup() {
     NON_INTERACTIVE=false
     DRY_RUN=false
     SENT="${WORK}/sent"
-    : > "$SENT"
+    : >"$SENT"
 }
 
 fake_pool() {
@@ -22,7 +22,8 @@ fake_pool() {
     POOL_MASTER_IP=10.0.0.1
     HOST_USERNAME=root
     TS_MASTER_IDX=0
-    TS_HOST_UUIDS=(u1 u2 u3 u4); TS_HOST_NAMES=(h1 h2 h3 h4)
+    TS_HOST_UUIDS=(u1 u2 u3 u4)
+    TS_HOST_NAMES=(h1 h2 h3 h4)
     TS_HOST_IPS=(10.0.0.1 10.0.0.2 10.0.0.3 10.0.0.4)
     TS_HOST_UUIDS=("${TS_HOST_UUIDS[@]:0:$1}")
     TS_HOST_NAMES=("${TS_HOST_NAMES[@]:0:$1}")
@@ -40,16 +41,18 @@ fake_pool() {
         esac
     }
     dom0_exec() {
-        echo "dom0: $*" >> "$SENT"
+        echo "dom0: $*" >>"$SENT"
         case "$1" in
             "xe sr-list type=linstor"*) echo "$FAKE_LINSTOR_SR" ;;
             "xe sr-create"*) echo "sr-uuid-new" ;;
         esac
     }
     ts_exec() {
-        echo "$1: $2" >> "$SENT"
+        echo "$1: $2" >>"$SENT"
         case "$2" in
-            *"grep -qx linstor_group"*) [[ "$1" == "$FAKE_HAS_VG" ]] && return 0; return 1 ;;
+            *"grep -qx linstor_group"*)
+                [[ "$1" == "$FAKE_HAS_VG" ]] && return 0; return 1
+                ;;
             *MemTotal*) echo "$FAKE_MEM_KB" ;;
         esac
         return 0
@@ -144,7 +147,10 @@ fake_pool() {
     XS_DISKS=("/dev/x" "/dev/y" "/dev/z")
     XS_PROVISIONING=thick XS_REPLICATION=3 XS_SR_NAME=lab
     xs_wait_xapi() { return 0; }
-    dom0_exec() { echo "dom0: $*" >> "$SENT"; case "$1" in "xe sr-create"*) return 1 ;; esac; }
+    dom0_exec() {
+        echo "dom0: $*" >>"$SENT"
+        case "$1" in "xe sr-create"*) return 1 ;; esac
+    }
     run xs_do_install
     [ "$status" -eq 1 ]
     [ "$(grep -c 'vgremove -f linstor_group' "$SENT")" -eq 3 ]
@@ -154,7 +160,10 @@ fake_pool() {
     fake_pool 3
     XS_DISKS=("/dev/x" "/dev/y" "/dev/z")
     XS_PROVISIONING=thick XS_REPLICATION=3 XS_SR_NAME=lab
-    ts_exec() { echo "$1: $2" >> "$SENT"; [[ "$2" == *"yum install"* ]] && return 1; return 0; }
+    ts_exec() {
+        echo "$1: $2" >>"$SENT"
+        [[ "$2" == *"yum install"* ]] && return 1; return 0
+    }
     run xs_do_install
     [ "$status" -eq 1 ]
     ! grep -q "pvcreate" "$SENT"

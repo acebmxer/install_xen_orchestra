@@ -17,7 +17,7 @@ teardown() {
 
 # The backup path the failure report names.
 reported_backup() {
-    sed -n 's/.*A backup of the install as it was before this run is at: //p' <<< "$output"
+    sed -n 's/.*A backup of the install as it was before this run is at: //p' <<<"$output"
 }
 
 @test "update: a failed build says XO is stopped, names the backup and the restore command" {
@@ -75,7 +75,10 @@ reported_backup() {
 @test "the facts name the distro the script runs on, read from os-release" {
     run bash "$SCENARIO" update build
     local id
-    id="$(. /etc/os-release; echo "$ID")"
+    id="$(
+        . /etc/os-release
+        echo "$ID"
+    )"
     [[ "$output" == *"System:            ${id}"* ]]
 }
 
@@ -187,7 +190,7 @@ reported_backup() {
     name="$(basename "$(reported_backup)")"
     # A newer backup that --backup-file must not pick instead.
     cp -r "${XO_TEST_ROOT}/backups/${name}" "${XO_TEST_ROOT}/backups/xo-backup-29990101_000000"
-    echo decoy > "${XO_TEST_ROOT}/backups/xo-backup-29990101_000000/marker"
+    echo decoy >"${XO_TEST_ROOT}/backups/xo-backup-29990101_000000/marker"
     run bash "$SCENARIO" restore "$name"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Restoring from backup: ${name}"* ]]

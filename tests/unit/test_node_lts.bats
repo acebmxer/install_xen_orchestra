@@ -9,7 +9,7 @@ setup() {
     load_script
 
     INDEX_FILE="${BATS_TEST_TMPDIR}/index.json"
-    cat > "$INDEX_FILE" <<'JSON'
+    cat >"$INDEX_FILE" <<'JSON'
 [
 {"version":"v27.0.0-alpha.0.0.0","date":"2026-10-29","npm":"12.1.0","lts":false,"security":false},
 {"version":"v26.13.0","date":"2026-10-28","npm":"11.20.0","lts":"Lithium","security":false},
@@ -36,7 +36,7 @@ JSON
 }
 
 @test "resolve_node_lts_major fails when the index has no LTS release" {
-    echo '[{"version":"v27.0.0","lts":false}]' > "$INDEX_FILE"
+    echo '[{"version":"v27.0.0","lts":false}]' >"$INDEX_FILE"
     run resolve_node_lts_major
     [ "$status" -eq 1 ]
 }
@@ -85,7 +85,10 @@ JSON
     cp "$SAMPLE_CONFIG" "$CONFIG_FILE"
     sed -i '/^NODE_VERSION=/d' "$CONFIG_FILE"
     unset NODE_VERSION
-    result=$(load_config >/dev/null 2>&1; echo "$NODE_VERSION")
+    result=$(
+        load_config >/dev/null 2>&1
+        echo "$NODE_VERSION"
+    )
     [ "$result" = "24" ]
 }
 

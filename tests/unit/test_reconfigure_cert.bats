@@ -23,14 +23,17 @@ setup() {
     REDIS_SOCKET=""
     DEBUG_MODE=false
     CALLS="$BATS_TEST_TMPDIR/calls.log"
-    : > "$CALLS"
+    : >"$CALLS"
 
     # sudo runs the command (openssl, mkdir, chmod) as the test user, so the
     # certificate really gets written into the throwaway SSL_CERT_DIR.
     # shellcheck disable=SC2317
     sudo() { "$@"; }
     systemctl() { :; }
-    timeout() { shift; "$@"; }
+    timeout() {
+        shift
+        "$@"
+    }
     prompt_yes_no() { return 0; }
     flush_redis_tokens() { :; }
     detect_legacy_system_state() { LEGACY_SYSTEM_CHANGES=(); }
@@ -39,9 +42,9 @@ setup() {
     # config pointing at it was written.
     configure_xo() {
         if [[ -f "$SSL_CERT_DIR/$SSL_CERT_FILE" && -f "$SSL_CERT_DIR/$SSL_KEY_FILE" ]]; then
-            echo "configure_xo cert-present" >> "$CALLS"
+            echo "configure_xo cert-present" >>"$CALLS"
         else
-            echo "configure_xo cert-missing" >> "$CALLS"
+            echo "configure_xo cert-missing" >>"$CALLS"
         fi
     }
     create_systemd_service() { :; }
@@ -63,8 +66,8 @@ setup() {
 
 @test "reconfigure leaves an existing certificate untouched" {
     mkdir -p "$SSL_CERT_DIR"
-    echo "my own cert" > "$SSL_CERT_DIR/$SSL_CERT_FILE"
-    echo "my own key" > "$SSL_CERT_DIR/$SSL_KEY_FILE"
+    echo "my own cert" >"$SSL_CERT_DIR/$SSL_CERT_FILE"
+    echo "my own key" >"$SSL_CERT_DIR/$SSL_KEY_FILE"
     run reconfigure_xo
     [ "$status" -eq 0 ]
     [[ "$output" == *"already exist"* ]]

@@ -15,7 +15,7 @@ setup() {
     git init -q --bare "$WORK/origin.git"
     git clone -q "$WORK/origin.git" "$WORK/seed" 2>/dev/null
     git -C "$WORK/seed" checkout -q -b main
-    echo base > "$WORK/seed/file"
+    echo base >"$WORK/seed/file"
     git -C "$WORK/seed" add file
     git -C "$WORK/seed" commit -q -m base
     git -C "$WORK/seed" push -q origin main
@@ -23,11 +23,11 @@ setup() {
     git clone -q -b main "$WORK/origin.git" "$WORK/checkout"
 
     # Diverge: one commit upstream, a different one locally.
-    echo upstream > "$WORK/seed/upstream"
+    echo upstream >"$WORK/seed/upstream"
     git -C "$WORK/seed" add upstream
     git -C "$WORK/seed" commit -q -m upstream
     git -C "$WORK/seed" push -q origin main
-    echo local > "$WORK/checkout/local"
+    echo local >"$WORK/checkout/local"
     git -C "$WORK/checkout" add local
     git -C "$WORK/checkout" commit -q -m local
 
@@ -41,7 +41,7 @@ teardown() {
 
 @test "non-interactive run does not reset a diverged checkout" {
     NON_INTERACTIVE=true
-    echo untracked > "$SCRIPT_DIR/notes.txt"
+    echo untracked >"$SCRIPT_DIR/notes.txt"
     local before
     before=$(git -C "$SCRIPT_DIR" rev-parse HEAD)
 

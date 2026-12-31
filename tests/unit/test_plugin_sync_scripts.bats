@@ -27,8 +27,8 @@ setup() {
     # commit behind, like a real unreleased dev branch would be).
     mkdir -p "${SOURCE}/plugins/foo" "${SOURCE}/plugins/bar" "${SOURCE}/scripts"
     git -C "${SOURCE}" init -q -b main
-    echo "foo v1" > "${SOURCE}/plugins/foo/index.js"
-    echo "bar v1" > "${SOURCE}/plugins/bar/index.js"
+    echo "foo v1" >"${SOURCE}/plugins/foo/index.js"
+    echo "bar v1" >"${SOURCE}/plugins/bar/index.js"
     git -C "${SOURCE}" add -A
     git -C "${SOURCE}" commit -q -m "init"
     git -C "${SOURCE}" checkout -q -b dev
@@ -75,7 +75,7 @@ teardown() {
 }
 
 @test "plugin-push.sh syncs a changed plugin without touching its sibling's folder" {
-    echo "foo v2" > "${SOURCE}/plugins/foo/index.js"
+    echo "foo v2" >"${SOURCE}/plugins/foo/index.js"
     git -C "${SOURCE}" commit -q -am "update foo"
 
     run bash "${SOURCE}/scripts/plugin-push.sh" foo
@@ -88,7 +88,7 @@ teardown() {
 }
 
 @test "plugin-push.sh only updates the branch it was run from" {
-    echo "foo v2" > "${SOURCE}/plugins/foo/index.js"
+    echo "foo v2" >"${SOURCE}/plugins/foo/index.js"
     git -C "${SOURCE}" commit -q -am "update foo on dev"
     run bash "${SOURCE}/scripts/plugin-push.sh" foo
     [ "$status" -eq 0 ]
@@ -99,7 +99,7 @@ teardown() {
 }
 
 @test "plugin-push.sh syncs a same-length edit (version bump) after both repos changed that line" {
-    echo '"version": "0.2.0"' > "${SOURCE}/plugins/foo/package.json"
+    echo '"version": "0.2.0"' >"${SOURCE}/plugins/foo/package.json"
     git -C "${SOURCE}" add -A
     git -C "${SOURCE}" commit -q -m "add package.json"
     run bash "${SOURCE}/scripts/plugin-push.sh" foo
@@ -109,11 +109,11 @@ teardown() {
     # same-length edit here -- the case git subtree conflicted on.
     local edit="${TEST_DIR}/edit"
     git clone -q --branch dev "${REMOTE}" "${edit}"
-    echo '"version": "0.2.1"' > "${edit}/foo/package.json"
+    echo '"version": "0.2.1"' >"${edit}/foo/package.json"
     git -C "${edit}" commit -q -am "bump on remote"
     git -C "${edit}" push -q origin dev
 
-    echo '"version": "0.2.9"' > "${SOURCE}/plugins/foo/package.json"
+    echo '"version": "0.2.9"' >"${SOURCE}/plugins/foo/package.json"
     git -C "${SOURCE}" commit -q -am "bump here"
     run bash "${SOURCE}/scripts/plugin-push.sh" foo
     [ "$status" -eq 0 ]
@@ -130,16 +130,16 @@ teardown() {
 }
 
 @test "plugin-pull.sh copies a same-length edit" {
-    echo '"version": "0.2.0"' > "${SOURCE}/plugins/foo/package.json"
+    echo '"version": "0.2.0"' >"${SOURCE}/plugins/foo/package.json"
     git -C "${SOURCE}" add -A
     git -C "${SOURCE}" commit -q -m "add package.json"
     local edit="${TEST_DIR}/edit"
     git clone -q --branch dev "${REMOTE}" "${edit}"
-    echo '"version": "0.2.0"' > "${edit}/foo/package.json"
+    echo '"version": "0.2.0"' >"${edit}/foo/package.json"
     git -C "${edit}" add -A
     git -C "${edit}" commit -q -m "add package.json"
     git -C "${edit}" push -q origin dev
-    echo '"version": "0.2.1"' > "${edit}/foo/package.json"
+    echo '"version": "0.2.1"' >"${edit}/foo/package.json"
     git -C "${edit}" commit -q -am "bump"
     git -C "${edit}" push -q origin dev
 
@@ -165,7 +165,7 @@ teardown() {
 @test "plugin-pull.sh copies a change from xo-plugins without committing" {
     local edit="${TEST_DIR}/edit"
     git clone -q --branch dev "${REMOTE}" "${edit}"
-    echo "bar v2 from xo-plugins" > "${edit}/bar/index.js"
+    echo "bar v2 from xo-plugins" >"${edit}/bar/index.js"
     git -C "${edit}" commit -q -am "edit bar directly in xo-plugins"
     git -C "${edit}" push -q origin dev
 

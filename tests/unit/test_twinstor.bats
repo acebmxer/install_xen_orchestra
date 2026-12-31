@@ -172,7 +172,9 @@ fake_pool() {
     FAKE_UNPLUGGED=""
     POOL_MASTER_IP=10.0.0.1
     HOST_USERNAME=root
-    TS_HOST_UUIDS=(u1 u2 u3); TS_HOST_NAMES=(h1 h2 h3); TS_HOST_IPS=(10.0.0.1 10.0.0.2 10.0.0.3)
+    TS_HOST_UUIDS=(u1 u2 u3)
+    TS_HOST_NAMES=(h1 h2 h3)
+    TS_HOST_IPS=(10.0.0.1 10.0.0.2 10.0.0.3)
     TS_HOST_UUIDS=("${TS_HOST_UUIDS[@]:0:$1}")
     TS_HOST_NAMES=("${TS_HOST_NAMES[@]:0:$1}")
     TS_HOST_IPS=("${TS_HOST_IPS[@]:0:$1}")
@@ -243,7 +245,10 @@ fake_pool() {
     HOST_USERNAME=root
     dom0_exec() { printf 'u1|h1|10.0.0.1\nu2|h2|10.0.0.2\n'; }
     dom0_xe() { echo u2; }
-    ts_pin_host_key() { : > "${DEPLOY_WORKDIR}/known_hosts_$1"; echo pinned >> "${DEPLOY_WORKDIR}/known_hosts_$1"; }
+    ts_pin_host_key() {
+        : >"${DEPLOY_WORKDIR}/known_hosts_$1"
+        echo pinned >>"${DEPLOY_WORKDIR}/known_hosts_$1"
+    }
     ts_ssh() { return 0; }
     ts_discover_hosts
     [ "${#TS_HOST_IPS[@]}" -eq 2 ]
@@ -266,11 +271,11 @@ fake_pool() {
 make_bundle() {
     local ver=$1 src="${WORK}/src/twinstor-test-${1}"
     mkdir -p "$src"
-    printf '#!/bin/sh\necho INSTALL-RAN\n' > "${src}/install.sh"
+    printf '#!/bin/sh\necho INSTALL-RAN\n' >"${src}/install.sh"
     chmod +x "${src}/install.sh"
     tar czf "${WORK}/bundle.tar.gz" -C "${WORK}/src" "twinstor-test-${ver}"
     BUNDLE_SHA=$(sha256sum "${WORK}/bundle.tar.gz" | cut -d' ' -f1)
-    cat > "${WORK}/bin/wget" <<STUB
+    cat >"${WORK}/bin/wget" <<STUB
 #!/bin/bash
 # wget -q -O <name> <url>
 cp "${WORK}/bundle.tar.gz" "\$3"
@@ -299,13 +304,15 @@ STUB
 }
 
 @test "ts_install_bundle explains a hash mismatch" {
-    TS_HOST_IPS=(10.0.0.1); TS_HOST_NAMES=(h1)
-    ts_exec_script() { echo "ts-error: SHA-256 mismatch" >&2; return 23; }
+    TS_HOST_IPS=(10.0.0.1)
+    TS_HOST_NAMES=(h1)
+    ts_exec_script() {
+        echo "ts-error: SHA-256 mismatch" >&2; return 23
+    }
     run ts_install_bundle 0
     [ "$status" -eq 1 ]
     [[ "$output" == *"did not match the published SHA-256"* ]]
 }
-
 
 # --- the sub-menu ------------------------------------------------------------------------
 
@@ -321,14 +328,20 @@ menu_stubs() {
     # openssh client must not fail these tests.
     local t
     for t in ssh ssh-keygen ssh-keyscan; do
-        [[ -x "${WORK}/bin/$t" ]] || { printf '#!/bin/sh\nexit 0\n' > "${WORK}/bin/$t"; chmod +x "${WORK}/bin/$t"; }
+        [[ -x "${WORK}/bin/$t" ]] || {
+            printf '#!/bin/sh\nexit 0\n' >"${WORK}/bin/$t"
+            chmod +x "${WORK}/bin/$t"
+        }
     done
     PATH="${WORK}/bin:$PATH"
 }
 
 @test "the sub-menu offers install, update, status, support bundle and back" {
     menu_stubs
-    deploy_choose() { printf '%s\n' "$@" > "${WORK}/offered"; DEPLOY_CHOICE=back; }
+    deploy_choose() {
+        printf '%s\n' "$@" >"${WORK}/offered"
+        DEPLOY_CHOICE=back
+    }
     run twinstor_menu
     [ "$status" -eq 0 ]
     run cat "${WORK}/offered"
@@ -363,7 +376,10 @@ menu_stubs() {
 
 @test "twinstor_menu update skips the menu (--twinstor-upgrade)" {
     menu_stubs
-    deploy_choose() { echo MENU-SHOWN; DEPLOY_CHOICE=back; }
+    deploy_choose() {
+        echo MENU-SHOWN
+        DEPLOY_CHOICE=back
+    }
     run twinstor_menu update
     [[ "$output" != *MENU-SHOWN* ]]
     [[ "$output" == *RAN-UPDATE* ]]
@@ -372,7 +388,10 @@ menu_stubs() {
 @test "the sub-menu is not shown under --dry-run" {
     menu_stubs
     DRY_RUN=true
-    deploy_choose() { echo MENU-SHOWN; DEPLOY_CHOICE=back; }
+    deploy_choose() {
+        echo MENU-SHOWN
+        DEPLOY_CHOICE=back
+    }
     run twinstor_menu
     [ "$status" -eq 0 ]
     [[ "$output" != *MENU-SHOWN* ]]
@@ -403,9 +422,12 @@ menu_stubs() {
 # --- the setup commands --------------------------------------------------------------------
 
 setup_fixture() {
-    TS_HOST_IPS=(10.0.0.1 10.0.0.2); TS_HOST_NAMES=(h1 h2)
+    TS_HOST_IPS=(10.0.0.1 10.0.0.2)
+    TS_HOST_NAMES=(h1 h2)
     TS_DEVICES=(/dev/disk/by-id/ata-A /dev/disk/by-id/ata-B-part2)
-    TS_TOPOLOGY=fate-shared; TS_DIRECT_IPS=(); TS_PING_TARGETS=""
+    TS_TOPOLOGY=fate-shared
+    TS_DIRECT_IPS=()
+    TS_PING_TARGETS=""
     TS_CHAP=0123456789abcdef
 }
 
@@ -425,7 +447,8 @@ setup_fixture() {
 
 @test "arbitrated mode gives each host the PEER's end of the direct link" {
     setup_fixture
-    TS_TOPOLOGY=arbitrated; TS_DIRECT_IPS=(10.99.99.1 10.99.99.2)
+    TS_TOPOLOGY=arbitrated
+    TS_DIRECT_IPS=(10.99.99.1 10.99.99.2)
     run ts_setup_command 0
     [[ "$output" == *"--direct-ip 10.99.99.2"* ]]
     run ts_setup_command 1
@@ -463,11 +486,12 @@ ALL_FLAGS=$'--peer-ip IP\n--backing-device DEV\n--chap-password PW\n--ping-targe
 
 @test "arbitrated is scripted once the direct link already has its address on both hosts" {
     setup_fixture
-    TS_TOPOLOGY=arbitrated; TS_DIRECT_IPS=(10.99.99.1 10.99.99.2)
+    TS_TOPOLOGY=arbitrated
+    TS_DIRECT_IPS=(10.99.99.1 10.99.99.2)
     ts_exec() {
         case "$2" in
             "twinstor setup --help") printf '%s\n' "$ALL_FLAGS" ;;
-            *) return 0 ;;   # the address is configured
+            *) return 0 ;; # the address is configured
         esac
     }
     ts_choose_setup_mode
@@ -476,11 +500,12 @@ ALL_FLAGS=$'--peer-ip IP\n--backing-device DEV\n--chap-password PW\n--ping-targe
 
 @test "arbitrated runs the wizard by hand while the direct link has no address" {
     setup_fixture
-    TS_TOPOLOGY=arbitrated; TS_DIRECT_IPS=(10.99.99.1 10.99.99.2)
+    TS_TOPOLOGY=arbitrated
+    TS_DIRECT_IPS=(10.99.99.1 10.99.99.2)
     ts_exec() {
         case "$2" in
             "twinstor setup --help") printf '%s\n' "$ALL_FLAGS" ;;
-            *) return 1 ;;   # the address is not configured
+            *) return 1 ;; # the address is not configured
         esac
     }
     run ts_choose_setup_mode
@@ -493,17 +518,19 @@ ALL_FLAGS=$'--peer-ip IP\n--backing-device DEV\n--chap-password PW\n--ping-targe
 
 @test "the second host is not started until the first says Action required" {
     setup_fixture
-    : > "${WORK}/calls"
+    : >"${WORK}/calls"
     ts_exec() {
         case "$1" in
             10.0.0.1)
-                echo "starting host 1" 
+                echo "starting host 1"
                 sleep 0
                 echo "  Action required: now set up the other node (h2)"
-                echo "first host done" ;;
+                echo "first host done"
+                ;;
             10.0.0.2)
                 # by the time the second host is run, the first must have printed it
-                grep -q 'Action required' "${DEPLOY_WORKDIR}/setup_host0.log" && echo "second host started after the first was ready" ;;
+                grep -q 'Action required' "${DEPLOY_WORKDIR}/setup_host0.log" && echo "second host started after the first was ready"
+                ;;
         esac
     }
     sleep() { :; }
@@ -514,7 +541,9 @@ ALL_FLAGS=$'--peer-ip IP\n--backing-device DEV\n--chap-password PW\n--ping-targe
 
 @test "scripted setup stops, with the password hidden, when the first host fails before it is ready" {
     setup_fixture
-    ts_exec() { echo "no partition tiebreaker: no default gateway detected, chap 0123456789abcdef"; return 1; }
+    ts_exec() {
+        echo "no partition tiebreaker: no default gateway detected, chap 0123456789abcdef"; return 1
+    }
     sleep() { :; }
     run ts_run_setup_scripted
     [ "$status" -eq 1 ]
@@ -526,7 +555,10 @@ ALL_FLAGS=$'--peer-ip IP\n--backing-device DEV\n--chap-password PW\n--ping-targe
     setup_fixture
     ts_exec() {
         case "$1" in
-            10.0.0.1) echo "  Action required: now set up the other node"; echo "CHAP password:  $(ts_setup_command 0 | grep -o '[0-9a-f]\{16\}')" ;;
+            10.0.0.1)
+                echo "  Action required: now set up the other node"
+                echo "CHAP password:  $(ts_setup_command 0 | grep -o '[0-9a-f]\{16\}')"
+                ;;
             *) echo "second host ok" ;;
         esac
     }
@@ -545,7 +577,7 @@ disks_fixture() {
     local d="${WORK}/hostfs"
     mkdir -p "${d}/sys" "${d}/byid"
     # NAME|TYPE|PARENT|MOUNT|MODEL|SERIAL|PARTLABEL
-    cat > "${WORK}/disks.txt" <<'FX'
+    cat >"${WORK}/disks.txt" <<'FX'
 /dev/sda|disk||||SYS1|
 /dev/sda1|part|/dev/sda|/||SYS1|
 /dev/sda2|part|/dev/sda|||SYS1|twinstor-data
@@ -563,16 +595,17 @@ disks_fixture() {
 FX
     local n
     for n in sda sdb sdc sdd sde sdf sdg; do
-        mkdir -p "${d}/sys/${n}"; echo 0 > "${d}/sys/${n}/ro"
+        mkdir -p "${d}/sys/${n}"
+        echo 0 >"${d}/sys/${n}/ro"
     done
-    echo 1 > "${d}/sys/sdf/ro"
-    printf '/dev/sde\n/dev/sdg1\n' > "${WORK}/pvs.txt"
-    ln -s /dev/sdb  "${d}/byid/ata-MODB_SERB"
+    echo 1 >"${d}/sys/sdf/ro"
+    printf '/dev/sde\n/dev/sdg1\n' >"${WORK}/pvs.txt"
+    ln -s /dev/sdb "${d}/byid/ata-MODB_SERB"
     ln -s /dev/sdc1 "${d}/byid/ata-MODC_SERC-part1"
     ln -s /dev/sda2 "${d}/byid/wwn-0x5000"
     ln -s /dev/sda2 "${d}/byid/scsi-3500"
 
-    cat > "${WORK}/bin/lsblk" <<'STUB'
+    cat >"${WORK}/bin/lsblk" <<'STUB'
 #!/bin/bash
 fx="$LSBLK_FIXTURE"; cols=""; dev=""; flags=""
 while [ $# -gt 0 ]; do
@@ -606,9 +639,9 @@ tree() { echo "$1"; local c; for c in $(children "$1"); do tree "$c"; done; }
     echo "$out"
 done
 STUB
-    printf '#!/bin/sh\necho /dev/sda1\n' > "${WORK}/bin/findmnt"
-    printf '#!/bin/sh\necho 1000204886016\n' > "${WORK}/bin/blockdev"
-    printf '#!/bin/sh\ncat "%s"\n' "${WORK}/pvs.txt" > "${WORK}/bin/pvs"
+    printf '#!/bin/sh\necho /dev/sda1\n' >"${WORK}/bin/findmnt"
+    printf '#!/bin/sh\necho 1000204886016\n' >"${WORK}/bin/blockdev"
+    printf '#!/bin/sh\ncat "%s"\n' "${WORK}/pvs.txt" >"${WORK}/bin/pvs"
     chmod +x "${WORK}"/bin/{lsblk,findmnt,blockdev,pvs}
 }
 

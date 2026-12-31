@@ -31,15 +31,15 @@ run_on_date() {
 @test "every EOL row has all six fields" {
     local row
     for row in "${XO_EOL_DISTROS[@]}"; do
-        [ "$(awk -F'|' '{print NF}' <<< "$row")" -eq 6 ]
+        [ "$(awk -F'|' '{print NF}' <<<"$row")" -eq 6 ]
     done
 }
 
 @test "every EOL row carries dates in YYYY-MM-DD form" {
     local row eol removal
     for row in "${XO_EOL_DISTROS[@]}"; do
-        eol=$(cut -d'|' -f4 <<< "$row")
-        removal=$(cut -d'|' -f5 <<< "$row")
+        eol=$(cut -d'|' -f4 <<<"$row")
+        removal=$(cut -d'|' -f5 <<<"$row")
         [[ "$eol" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
         [[ "$removal" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
     done
@@ -48,16 +48,16 @@ run_on_date() {
 @test "removal never precedes the upstream end-of-life it follows" {
     local row eol removal
     for row in "${XO_EOL_DISTROS[@]}"; do
-        eol=$(cut -d'|' -f4 <<< "$row" | tr -d '-')
-        removal=$(cut -d'|' -f5 <<< "$row" | tr -d '-')
-        (( 10#$removal >= 10#$eol ))
+        eol=$(cut -d'|' -f4 <<<"$row" | tr -d '-')
+        removal=$(cut -d'|' -f5 <<<"$row" | tr -d '-')
+        ((10#$removal >= 10#$eol))
     done
 }
 
 @test "every EOL row names a replacement to upgrade to" {
     local row advice
     for row in "${XO_EOL_DISTROS[@]}"; do
-        advice=$(cut -d'|' -f6 <<< "$row")
+        advice=$(cut -d'|' -f6 <<<"$row")
         [ -n "$advice" ]
         [[ "$advice" =~ [Uu]pgrade ]]
     done

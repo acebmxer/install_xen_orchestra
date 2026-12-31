@@ -102,7 +102,7 @@ teardown() {
     # No package.json: this backup is incomplete.
 
     INSTALL_DIR=$(mktemp -d)
-    echo "still here" > "$INSTALL_DIR/marker"
+    echo "still here" >"$INSTALL_DIR/marker"
     NON_INTERACTIVE=true
     LIST_BACKUPS_ONLY=false
 

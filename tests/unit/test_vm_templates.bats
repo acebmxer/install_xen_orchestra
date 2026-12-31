@@ -36,7 +36,7 @@ teardown() {
     # anything else would be silently read as uefi.
     local row nf
     for row in "${TPL_CATALOG[@]}"; do
-        nf=$(awk -F'|' '{print NF}' <<< "$row")
+        nf=$(awk -F'|' '{print NF}' <<<"$row")
         [ "$nf" -eq 7 ] || [ "$nf" -eq 8 ]
         if [ "$nf" -eq 8 ]; then
             [[ "$(tpl_field "$row" 8)" == "uefi" || "$(tpl_field "$row" 8)" == "bios" ]]
@@ -49,7 +49,7 @@ teardown() {
     for row in "${TPL_CATALOG[@]}"; do
         tpl_is_placeholder "$row" && continue
         fn=$(tpl_field "$row" 6)
-        declare -F "$fn" > /dev/null
+        declare -F "$fn" >/dev/null
     done
 }
 
@@ -109,7 +109,7 @@ teardown() {
     local row
     for row in "${TPL_CATALOG[@]}"; do
         tpl_is_placeholder "$row" || continue
-        [ "$(awk -F'|' '{print NF}' <<< "$row")" -eq 7 ]
+        [ "$(awk -F'|' '{print NF}' <<<"$row")" -eq 7 ]
         [ -n "$(tpl_field "$row" 2)" ]
     done
 }
@@ -138,7 +138,7 @@ teardown() {
     done
     # -V compares embedded numbers numerically, so rockylinux9 sorts before
     # rockylinux10 the way the menu should read.
-    [ "$keys" = "$(sort -V <<< "$keys" | grep .)"$'\n' ]
+    [ "$keys" = "$(sort -V <<<"$keys" | grep .)"$'\n' ]
 }
 
 @test "catalogue keys are unique" {
@@ -149,7 +149,7 @@ teardown() {
     done
     # `|| true` because uniq -d printing nothing is the passing case, and a
     # bare grep exiting 1 on no match trips the script's own ERR trap.
-    dupes=$(sort <<< "$keys" | uniq -d | grep . || true)
+    dupes=$(sort <<<"$keys" | uniq -d | grep . || true)
     [ -z "$dupes" ]
 }
 
@@ -199,7 +199,7 @@ teardown() {
 # --- prep script -----------------------------------------------------------
 
 @test "the debian prep script is valid shell" {
-    tpl_prep_debian debian > "${TMPDIR_TEST}/prep.sh"
+    tpl_prep_debian debian >"${TMPDIR_TEST}/prep.sh"
     bash -n "${TMPDIR_TEST}/prep.sh"
 }
 
@@ -214,8 +214,8 @@ teardown() {
     # The build treats the VM halting as its completion signal, so a script
     # that returns without shutting down hangs the build until the timeout.
     run tpl_prep_debian debian
-    [[ "$(grep -v '^\s*#' <<< "$output" | grep -c .)" -gt 0 ]]
-    [[ "$(grep -v '^\s*#' <<< "$output" | grep . | tail -1)" == "shutdown -h now" ]]
+    [[ "$(grep -v '^\s*#' <<<"$output" | grep -c .)" -gt 0 ]]
+    [[ "$(grep -v '^\s*#' <<<"$output" | grep . | tail -1)" == "shutdown -h now" ]]
 }
 
 @test "the prep script scrubs every piece of machine identity" {
@@ -258,9 +258,9 @@ teardown() {
         local root="${TMPDIR_TEST}/${fn}"
         mkdir -p "${root}/root/.ssh" "${root}/home/someuser/.ssh"
         printf 'ssh-ed25519 AAAAown operator@laptop\n%s\n' "$pubkey" \
-            > "${root}/home/someuser/.ssh/authorized_keys"
+            >"${root}/home/someuser/.ssh/authorized_keys"
         printf 'no-port-forwarding,command="echo login as someuser" %s\n' "$pubkey" \
-            > "${root}/root/.ssh/authorized_keys"
+            >"${root}/root/.ssh/authorized_keys"
 
         line=$("$fn" someuser | grep 'authorized_keys' | grep -v '^\s*#')
         [ -n "$line" ]
@@ -277,7 +277,7 @@ teardown() {
         grep -qF "operator@laptop" "${root}/home/someuser/.ssh/authorized_keys"
 
         # And it runs before the VM powers off, not after.
-        "$fn" someuser > "${TMPDIR_TEST}/prep.sh"
+        "$fn" someuser >"${TMPDIR_TEST}/prep.sh"
         [ "$(grep -n 'authorized_keys' "${TMPDIR_TEST}/prep.sh" | grep -v ':\s*#' | cut -d: -f1)" \
             -lt "$(grep -n '^shutdown -h now' "${TMPDIR_TEST}/prep.sh" | cut -d: -f1)" ]
     done
@@ -289,8 +289,8 @@ teardown() {
     # that looks fine and never reports an IP.
     run tpl_prep_debian debian
     local iso_line apt_line
-    iso_line=$(grep -n 'install.sh' <<< "$output" | head -1 | cut -d: -f1)
-    apt_line=$(grep -n 'apt-get install -y xe-guest-utilities' <<< "$output" | head -1 | cut -d: -f1)
+    iso_line=$(grep -n 'install.sh' <<<"$output" | head -1 | cut -d: -f1)
+    apt_line=$(grep -n 'apt-get install -y xe-guest-utilities' <<<"$output" | head -1 | cut -d: -f1)
     [ -n "$iso_line" ]
     [ -n "$apt_line" ]
     [ "$iso_line" -lt "$apt_line" ]
@@ -310,7 +310,7 @@ teardown() {
 # half that quietly regresses.
 
 @test "the rhel prep script is valid shell" {
-    tpl_prep_rhel almalinux > "${TMPDIR_TEST}/prep-rhel.sh"
+    tpl_prep_rhel almalinux >"${TMPDIR_TEST}/prep-rhel.sh"
     bash -n "${TMPDIR_TEST}/prep-rhel.sh"
 }
 
@@ -322,7 +322,7 @@ teardown() {
 
 @test "the rhel prep script ends by powering the VM off" {
     run tpl_prep_rhel almalinux
-    [[ "$(grep -v '^\s*#' <<< "$output" | grep . | tail -1)" == "shutdown -h now" ]]
+    [[ "$(grep -v '^\s*#' <<<"$output" | grep . | tail -1)" == "shutdown -h now" ]]
 }
 
 @test "the rhel prep script scrubs every piece of machine identity" {
@@ -360,7 +360,7 @@ teardown() {
     [[ "$output" == *"install.sh"* ]]
     # The emitted script must not install xe-guest-utilities from a repo.
     local code
-    code=$(grep -v '^\s*#' <<< "$output")
+    code=$(grep -v '^\s*#' <<<"$output")
     [[ "$code" != *"install"*"xe-guest-utilities"* ]]
 }
 
@@ -569,8 +569,8 @@ teardown() {
     local body pos_file pos_relabel fn
     for fn in tpl_prep_rhel tpl_prep_fedora; do
         body=$("$fn" testuser)
-        pos_file=$(grep -n "cloud.cfg.d/99-xo-template-login.cfg" <<< "$body" | head -1 | cut -d: -f1)
-        pos_relabel=$(grep -n "^touch /.autorelabel" <<< "$body" | head -1 | cut -d: -f1)
+        pos_file=$(grep -n "cloud.cfg.d/99-xo-template-login.cfg" <<<"$body" | head -1 | cut -d: -f1)
+        pos_relabel=$(grep -n "^touch /.autorelabel" <<<"$body" | head -1 | cut -d: -f1)
         [ -n "$pos_file" ]
         [ -n "$pos_relabel" ]
         [ "$pos_file" -lt "$pos_relabel" ]
@@ -650,7 +650,7 @@ teardown() {
 }
 
 @test "the alpine prep script is POSIX sh, since the image has no bash" {
-    tpl_prep_alpine alpine > "${TMPDIR_TEST}/prep.sh"
+    tpl_prep_alpine alpine >"${TMPDIR_TEST}/prep.sh"
     [ "$(head -1 "${TMPDIR_TEST}/prep.sh")" = "#!/bin/sh" ]
     sh -n "${TMPDIR_TEST}/prep.sh"
     if command -v busybox >/dev/null; then
@@ -673,8 +673,8 @@ teardown() {
     # that does not exist leaves the VM running and the build waiting out its
     # timeout.
     run tpl_prep_alpine alpine
-    [[ "$(grep -v '^\s*#' <<< "$output" | grep . | tail -1)" == "poweroff" ]]
-    run grep -nE '^[[:space:]]*shutdown' <<< "$output"
+    [[ "$(grep -v '^\s*#' <<<"$output" | grep . | tail -1)" == "poweroff" ]]
+    run grep -nE '^[[:space:]]*shutdown' <<<"$output"
     [ "$status" -eq 1 ]
 }
 
@@ -686,7 +686,7 @@ teardown() {
     [[ "$output" == *"apk add xe-guest-utilities"* ]]
     [[ "$output" == *"rc-update add xe-guest-utilities default"* ]]
     [[ "$output" == *"rc-service xe-guest-utilities start"* ]]
-    run grep -nE 'install\.sh|apt-get|dnf |systemctl' <<< "$(tpl_prep_alpine alpine | grep -v '^\s*#')"
+    run grep -nE 'install\.sh|apt-get|dnf |systemctl' <<<"$(tpl_prep_alpine alpine | grep -v '^\s*#')"
     [ "$status" -eq 1 ]
 }
 
@@ -710,9 +710,9 @@ teardown() {
     [ -n "$pubkey" ]
     mkdir -p "${root}/root/.ssh" "${root}/home/someuser/.ssh"
     printf 'ssh-ed25519 AAAAown operator@laptop\n%s\n' "$pubkey" \
-        > "${root}/home/someuser/.ssh/authorized_keys"
+        >"${root}/home/someuser/.ssh/authorized_keys"
     printf 'no-port-forwarding,command="echo login as someuser" %s\n' "$pubkey" \
-        > "${root}/root/.ssh/authorized_keys"
+        >"${root}/root/.ssh/authorized_keys"
 
     line=$(tpl_prep_alpine someuser | grep 'authorized_keys' | grep -v '^\s*#')
     [ -n "$line" ]
@@ -731,7 +731,9 @@ teardown() {
 @test "a BIOS-only template's description does not promise UEFI" {
     # Stop the build right after the description is set.
     tpl_template_exists_dispatch() { return 1; }
-    tpl_create_build_vm_dispatch() { echo "DESC:${TPL_DESCRIPTION}"; return 1; }
+    tpl_create_build_vm_dispatch() {
+        echo "DESC:${TPL_DESCRIPTION}"; return 1
+    }
     tpl_cleanup_failed_build_dispatch() { :; }
     TPL_BUILD_METHOD=api
 
@@ -780,7 +782,7 @@ teardown() {
     menu_read_key() { MENU_KEY="QUIT"; }
 
     MENU_REOPEN_MAIN=false
-    tpl_prompt_selection > /dev/null
+    tpl_prompt_selection >/dev/null
     [ "$MENU_REOPEN_MAIN" = "true" ]
     [ "${#TPL_SELECTED[@]}" -eq 0 ]
 }
@@ -794,7 +796,7 @@ teardown() {
     menu_read_key() { MENU_KEY="ENTER"; }
 
     MENU_REOPEN_MAIN=false
-    tpl_prompt_selection > /dev/null
+    tpl_prompt_selection >/dev/null
     [ "$MENU_REOPEN_MAIN" = "false" ]
 }
 
@@ -808,8 +810,8 @@ teardown() {
     body=$(declare -f build_vm_templates)
 
     local mk conn
-    mk=$(grep -n 'DEPLOY_WORKDIR=' <<< "$body" | head -1 | cut -d: -f1)
-    conn=$(grep -n 'deploy_connect_pool_master' <<< "$body" | head -1 | cut -d: -f1)
+    mk=$(grep -n 'DEPLOY_WORKDIR=' <<<"$body" | head -1 | cut -d: -f1)
+    conn=$(grep -n 'deploy_connect_pool_master' <<<"$body" | head -1 | cut -d: -f1)
 
     [ -n "$mk" ]
     [ -n "$conn" ]
@@ -820,7 +822,7 @@ teardown() {
     local body
     body=$(declare -f build_vm_templates)
     [[ "$body" == *"add_exit_cleanup tpl_cleanup"* ]]
-    declare -F tpl_cleanup > /dev/null
+    declare -F tpl_cleanup >/dev/null
 }
 
 # --- storage and network resolution ----------------------------------------
@@ -932,8 +934,8 @@ teardown() {
     local body
     body=$(declare -f tpl_wait_for_prep)
     local run_at halt_at
-    run_at=$(grep -n '"running"' <<< "$body" | head -1 | cut -d: -f1)
-    halt_at=$(grep -n '"halted"' <<< "$body" | head -1 | cut -d: -f1)
+    run_at=$(grep -n '"running"' <<<"$body" | head -1 | cut -d: -f1)
+    halt_at=$(grep -n '"halted"' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$run_at" ]
     [ -n "$halt_at" ]
     [ "$run_at" -lt "$halt_at" ]
@@ -948,8 +950,8 @@ teardown() {
     local body
     body=$(declare -f tpl_build_one)
     local check_at seal_at
-    check_at=$(grep -n 'TPL_AGENT_SEEN' <<< "$body" | head -1 | cut -d: -f1)
-    seal_at=$(grep -n 'tpl_seal_template' <<< "$body" | head -1 | cut -d: -f1)
+    check_at=$(grep -n 'TPL_AGENT_SEEN' <<<"$body" | head -1 | cut -d: -f1)
+    seal_at=$(grep -n 'tpl_seal_template' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$check_at" ]
     [ -n "$seal_at" ]
     [ "$check_at" -lt "$seal_at" ]
@@ -974,9 +976,9 @@ teardown() {
     # The check has to sit between the import and the success line, or it
     # reports a blank disk as a finished one.
     local imp chk ok
-    imp=$(grep -n 'deploy_import_vdi_from_url' <<< "$body" | head -1 | cut -d: -f1)
-    chk=$(grep -n 'tpl_disk_has_partition_table' <<< "$body" | head -1 | cut -d: -f1)
-    ok=$(grep -n 'tpl_log_image_imported' <<< "$body" | head -1 | cut -d: -f1)
+    imp=$(grep -n 'deploy_import_vdi_from_url' <<<"$body" | head -1 | cut -d: -f1)
+    chk=$(grep -n 'tpl_disk_has_partition_table' <<<"$body" | head -1 | cut -d: -f1)
+    ok=$(grep -n 'tpl_log_image_imported' <<<"$body" | head -1 | cut -d: -f1)
     [ "$imp" -lt "$chk" ]
     [ "$chk" -lt "$ok" ]
 }
@@ -1150,12 +1152,12 @@ teardown() {
     local body
     body=$(declare -f tpl_build_one)
     local seal_at
-    seal_at=$(grep -n 'tpl_seal_template' <<< "$body" | head -1 | cut -d: -f1)
+    seal_at=$(grep -n 'tpl_seal_template' <<<"$body" | head -1 | cut -d: -f1)
 
     local guard
     for guard in tpl_create_build_vm tpl_wait_for_prep TPL_AGENT_SEEN; do
         local at
-        at=$(grep -n "$guard" <<< "$body" | head -1 | cut -d: -f1)
+        at=$(grep -n "$guard" <<<"$body" | head -1 | cut -d: -f1)
         [ -n "$at" ]
         [ "$at" -lt "$seal_at" ]
     done
@@ -1190,8 +1192,8 @@ teardown() {
     local body
     body=$(declare -f deploy_import_vdi_staged)
     local chk imp
-    chk=$(grep -n 'the staged image on the pool master' <<< "$body" | head -1 | cut -d: -f1)
-    imp=$(grep -n 'deploy_import_url' <<< "$body" | head -1 | cut -d: -f1)
+    chk=$(grep -n 'the staged image on the pool master' <<<"$body" | head -1 | cut -d: -f1)
+    imp=$(grep -n 'deploy_import_url' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$chk" ]
     [ -n "$imp" ]
     [ "$chk" -lt "$imp" ]
@@ -1219,7 +1221,7 @@ teardown() {
     # renamed import path into a test that passes without checking anything.
     local body fn found=0
     for fn in deploy_import_vdi_staged deploy_import_vdi_from_file deploy_import_vdi_from_url; do
-        declare -F "$fn" > /dev/null || continue
+        declare -F "$fn" >/dev/null || continue
         found=$((found + 1))
         body=$(declare -f "$fn")
         [[ "$body" != *'vdi=${vdi}&format'* ]]
@@ -1255,14 +1257,14 @@ teardown() {
 @test "every raw import passes a task id so failures can be seen" {
     local body fn found=0
     for fn in deploy_import_vdi_staged deploy_import_vdi_from_file deploy_import_vdi_from_url; do
-        declare -F "$fn" > /dev/null || continue
+        declare -F "$fn" >/dev/null || continue
         found=$((found + 1))
         body=$(declare -f "$fn")
         [[ "$body" == *"deploy_task_create"* ]]
         # The task id is appended by the one URL builder now, so every import path
-    # gets it by construction rather than each remembering to.
-    [[ "$body" == *'deploy_import_url'* ]]
-    [[ "$(declare -f deploy_import_url)" == *'task_id'* ]]
+        # gets it by construction rather than each remembering to.
+        [[ "$body" == *'deploy_import_url'* ]]
+        [[ "$(declare -f deploy_import_url)" == *'task_id'* ]]
         [[ "$body" == *"deploy_task_check"* ]]
     done
     [ "$found" -eq 3 ]
@@ -1336,7 +1338,7 @@ teardown() {
 @test "every raw import follows redirects so a multi-host pool works" {
     local body fn found=0
     for fn in deploy_import_vdi_staged deploy_import_vdi_from_file; do
-        declare -F "$fn" > /dev/null || continue
+        declare -F "$fn" >/dev/null || continue
         found=$((found + 1))
         body=$(declare -f "$fn")
         [[ "$body" == *"-L"* ]]
@@ -1639,10 +1641,10 @@ teardown() {
 SHA256 (Rocky-8-GenericCloud-LVM.latest.x86_64.qcow2) = 1111111111111111111111111111111111111111111111111111111111111111
 SHA256 (${base}) = e56066c58606191e96184de9a9183a3af33c59bcbd8740d8b10ca054a7a89c14"
 
-    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<< "$sums")
+    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<<"$sums")
     [ -z "$want" ]
 
-    want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<< "$sums")
+    want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<<"$sums")
     [ "$want" = "e56066c58606191e96184de9a9183a3af33c59bcbd8740d8b10ca054a7a89c14" ]
 }
 
@@ -1690,10 +1692,10 @@ iQIzBAEBCAAdFiEExufwgc+A4TFGZ26IgptgZjFkVTEFAmj9DpIACgkQgptgZjFk
     # The commented size line above each digest starts with '#' and carries the
     # filename in field 2 -- with a trailing colon, so the coreutils parse must
     # not mistake it for an entry and return "#" as the digest.
-    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<< "$sums")
+    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<<"$sums")
     [ -z "$want" ]
 
-    want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<< "$sums")
+    want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<<"$sums")
     [ "$want" = "846574c8a97cd2d8dc1f231062d73107cc85cbbbda56335e264a46e3a6c8ab2f" ]
 }
 
@@ -1709,10 +1711,10 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
 
     # The coreutils parse must not match a BSD line: its second field is
     # "(<name>)", never the bare name.
-    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<< "$sums")
+    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1; exit }' <<<"$sums")
     [ -z "$want" ]
 
-    want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<< "$sums")
+    want=$(awk -v f="($base)" '$2 == f && $3 == "=" { print $4; exit }' <<<"$sums")
     [ "$want" = "659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e6ff" ]
 }
 
@@ -1722,8 +1724,8 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # put a new parse in front of proven ones for no gain.
     local body first second
     body=$(declare -f deploy_verify_image_checksum)
-    first=$(grep -n '\$2 == f || \$2 == "\*" f' <<< "$body" | head -1 | cut -d: -f1)
-    second=$(grep -n '\$3 == "="' <<< "$body" | head -1 | cut -d: -f1)
+    first=$(grep -n '\$2 == f || \$2 == "\*" f' <<<"$body" | head -1 | cut -d: -f1)
+    second=$(grep -n '\$3 == "="' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$first" ]
     [ -n "$second" ]
     [ "$first" -lt "$second" ]
@@ -1741,7 +1743,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     for row in "${TPL_CATALOG[@]}"; do
         url=$(tpl_field "$row" 4)
         src=$(deploy_checksum_source "$url")
-        read -r file bits <<< "$src"
+        read -r file bits <<<"$src"
         [ -n "$file" ]
         # The length gates the digest regex and picks the shaNsum binary, so a
         # value other than these two would build a command that does not exist.
@@ -1755,7 +1757,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # genuine digest as malformed.
     local body
     body=$(declare -f deploy_verify_image_checksum)
-    [[ "$body" == *'hex_len=$(( sums_bits / 4 ))'* ]]
+    [[ "$body" == *'hex_len=$((sums_bits / 4))'* ]]
     [[ "$body" == *'sha${sums_bits}sum'* ]]
 }
 
@@ -1802,8 +1804,8 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local body
     body=$(declare -f deploy_import_vdi_staged)
     local probe dl
-    probe=$(grep -n 'deploy_ensure_qemu_img' <<< "$body" | head -1 | cut -d: -f1)
-    dl=$(grep -n 'downloading the image to the pool master' <<< "$body" | head -1 | cut -d: -f1)
+    probe=$(grep -n 'deploy_ensure_qemu_img' <<<"$body" | head -1 | cut -d: -f1)
+    dl=$(grep -n 'downloading the image to the pool master' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$probe" ]
     [ -n "$dl" ]
     [ "$probe" -lt "$dl" ]
@@ -1815,8 +1817,8 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local body
     body=$(declare -f deploy_import_vdi_staged)
     local sum conv
-    sum=$(grep -n 'deploy_verify_image_checksum' <<< "$body" | head -1 | cut -d: -f1)
-    conv=$(grep -n 'qemu-img convert' <<< "$body" | head -1 | cut -d: -f1)
+    sum=$(grep -n 'deploy_verify_image_checksum' <<<"$body" | head -1 | cut -d: -f1)
+    conv=$(grep -n 'qemu-img convert' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$sum" ]
     [ -n "$conv" ]
     [ "$sum" -lt "$conv" ]
@@ -1845,7 +1847,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # then fills /var/tmp mid-conversion.
     local body
     body=$(declare -f deploy_import_vdi_staged)
-    [[ "$body" == *'need_mb=$(( size / 1048576 * 5 + 256 ))'* ]]
+    [[ "$body" == *'need_mb=$((size / 1048576 * 5 + 256))'* ]]
 }
 
 @test "the download and the converted image use different paths" {
@@ -1945,7 +1947,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
         [[ "$key" == ubuntu* ]] || continue
         # LTS releases are even-numbered years with an .04 release month.
         [[ "$key" =~ ^ubuntu[0-9][0-9]04$ ]]
-        [[ $(( ${key:6:2} % 2 )) -eq 0 ]]
+        [[ $((${key:6:2} % 2)) -eq 0 ]]
     done
 }
 
@@ -1962,16 +1964,16 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # Real catalogue values, against what qemu-img reports for each.
     local v t
     for v in 2361393152:2.2 3758096384:3.5 3221225472:3.0 1073741824:1.0; do
-        t=$(( (${v%%:*} * 10 + 536870912) / 1073741824 ))
-        [ "$(( t / 10 )).$(( t % 10 ))" = "${v##*:}" ]
+        t=$(((${v%%:*} * 10 + 536870912) / 1073741824))
+        [ "$((t / 10)).$((t % 10))" = "${v##*:}" ]
     done
 }
 
 @test "rounding the expanded size carries into the whole number" {
     # Rounding the parts separately would print 2.99 GiB as "2.10". Rounding to
     # tenths before the split is what makes the carry work.
-    local t=$(( (3210983178 * 10 + 536870912) / 1073741824 ))
-    [ "$(( t / 10 )).$(( t % 10 ))" = "3.0" ]
+    local t=$(((3210983178 * 10 + 536870912) / 1073741824))
+    [ "$((t / 10)).$((t % 10))" = "3.0" ]
 }
 
 @test "a missing qemu-img stops the build instead of installing anything" {
@@ -2013,7 +2015,9 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     # is not what this test is for.
     local i cursor=0
     for ((i = 0; i < ${#TPL_CATALOG[@]}; i++)); do
-        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then cursor=$i; break; fi
+        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then
+            cursor=$i; break
+        fi
     done
     ! tpl_is_placeholder "${TPL_CATALOG[$cursor]}"
 
@@ -2028,7 +2032,9 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local count=${#TPL_CATALOG[@]} i start next
     start=0
     for ((i = 0; i < count; i++)); do
-        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then start=$i; break; fi
+        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then
+            start=$i; break
+        fi
     done
     next=$(tpl_next_selectable "$start" 1 "$count")
     ! tpl_is_placeholder "${TPL_CATALOG[$next]}"
@@ -2039,7 +2045,9 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local count=${#TPL_CATALOG[@]} i start prev
     start=0
     for ((i = 0; i < count; i++)); do
-        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then start=$i; break; fi
+        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then
+            start=$i; break
+        fi
     done
     # Wrapping upward from the first buildable row lands on the last selectable
     # row, crossing any placeholders at the end of the catalogue on the way.
@@ -2054,7 +2062,9 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     for step in 1 -1; do
         c=0
         for ((i = 0; i < count; i++)); do
-            if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then c=$i; break; fi
+            if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then
+                c=$i; break
+            fi
         done
         for ((i = 0; i < count * 2; i++)); do
             c=$(tpl_next_selectable "$c" "$step" "$count")
@@ -2074,11 +2084,15 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local i
     first=0
     for ((i = 0; i < count; i++)); do
-        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then first=$i; break; fi
+        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then
+            first=$i; break
+        fi
     done
     last=$first
     for ((i = count - 1; i >= 0; i--)); do
-        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then last=$i; break; fi
+        if ! tpl_is_placeholder "${TPL_CATALOG[$i]}"; then
+            last=$i; break
+        fi
     done
     [ "$(tpl_next_selectable "$last" 1 "$count")" -eq "$first" ]
     [ "$(tpl_next_selectable "$first" -1 "$count")" -eq "$last" ]
@@ -2123,7 +2137,7 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local body
     body=$(declare -f tpl_prompt_selection)
     local ph
-    ph=$(sed -n '/tpl_is_placeholder "\$row"/,/continue/p' <<< "$body")
+    ph=$(sed -n '/tpl_is_placeholder "\$row"/,/continue/p' <<<"$body")
     [[ "$ph" != *"M_CYAN"* ]]
 }
 
@@ -2162,8 +2176,8 @@ SHA256 (${base}) = 659024f5219a57e0be136c2902f624ee4405e307bc6d8fc72c7fabdf8267e
     local call announce
     while read -r call announce; do
         local call_line announce_line
-        call_line=$(grep -n -- "$call" <<< "$body" | head -1 | cut -d: -f1)
-        announce_line=$(grep -n -- "$announce" <<< "$body" | head -1 | cut -d: -f1)
+        call_line=$(grep -n -- "$call" <<<"$body" | head -1 | cut -d: -f1)
+        announce_line=$(grep -n -- "$announce" <<<"$body" | head -1 | cut -d: -f1)
         [ -n "$call_line" ]
         [ -n "$announce_line" ]
         [ "$announce_line" -lt "$call_line" ]
@@ -2303,8 +2317,8 @@ PAIRS
     local body
     body=$(tpl_api_vm_create_body "Debian 13" "tpl-1" "$cc")
 
-    printf '%s' "$body" > "${TMPDIR_TEST}/body.json"
-    printf '%s' "$cc" > "${TMPDIR_TEST}/cc.txt"
+    printf '%s' "$body" >"${TMPDIR_TEST}/body.json"
+    printf '%s' "$cc" >"${TMPDIR_TEST}/cc.txt"
 
     run python3 -c '
 import json,sys
@@ -2331,7 +2345,7 @@ print("ok")
     # kill the body under `set -u` -- and, once defaulted to empty, would send
     # a request naming no storage and no network at all. Asserting the values
     # reach the body is what keeps the default from hiding a missing resolve.
-    tpl_api_vm_create_body "D" "t" "#cloud-config" > "${TMPDIR_TEST}/body.json"
+    tpl_api_vm_create_body "D" "t" "#cloud-config" >"${TMPDIR_TEST}/body.json"
 
     run python3 -c '
 import json,sys
@@ -2352,8 +2366,8 @@ print("ok")
 
     local cc
     cc=$(printf '#cloud-config\nruncmd:\n  - sh -c "echo \\"x\\""\n  - path: C:\\\\tmp\n')
-    printf '%s' "$cc" > "${TMPDIR_TEST}/cc.txt"
-    tpl_api_vm_create_body "D" "t" "$cc" > "${TMPDIR_TEST}/body.json"
+    printf '%s' "$cc" >"${TMPDIR_TEST}/cc.txt"
+    tpl_api_vm_create_body "D" "t" "$cc" >"${TMPDIR_TEST}/body.json"
 
     run python3 -c '
 import json,sys
@@ -2379,12 +2393,14 @@ print("ok")
     row=$(tpl_row_for_key debian13)
     user=$(tpl_field "$row" 5)
     prep=$(tpl_field "$row" 6)
-    cc=$( printf '#cloud-config\nusers:\n  - name: %s\n' "$user"
-          printf 'write_files:\n  - path: /root/xo-template-prep.sh\n    content: |\n'
-          "$prep" "$user" | sed 's/^/      /' )
+    cc=$(
+        printf '#cloud-config\nusers:\n  - name: %s\n' "$user"
+        printf 'write_files:\n  - path: /root/xo-template-prep.sh\n    content: |\n'
+        "$prep" "$user" | sed 's/^/      /'
+    )
 
-    printf '%s' "$cc" > "${TMPDIR_TEST}/cc.txt"
-    tpl_api_vm_create_body "Debian 13 Cloud-init" "tpl-1" "$cc" > "${TMPDIR_TEST}/body.json"
+    printf '%s' "$cc" >"${TMPDIR_TEST}/cc.txt"
+    tpl_api_vm_create_body "Debian 13 Cloud-init" "tpl-1" "$cc" >"${TMPDIR_TEST}/body.json"
 
     run python3 -c '
 import json,sys
@@ -2473,7 +2489,7 @@ print("ok")
 @test "no API build step reaches for the pool master over SSH" {
     local fn body
     for fn in tpl_api_import_image tpl_api_seal_template \
-              tpl_api_cleanup_failed_build tpl_api_resolve_targets; do
+        tpl_api_cleanup_failed_build tpl_api_resolve_targets; do
         body=$(declare -f "$fn")
         [[ "$body" != *dom0_exec* ]]
         [[ "$body" != *dom0_xe* ]]
@@ -2544,24 +2560,30 @@ print("ok")
     # wrap -- and a wrapped cursor sends the next redraw to the wrong line, so
     # the bar walks down the screen over its own percentage. Reporting one
     # column less leaves a trailing space and removes the ambiguity.
-    tput() { case "$1" in cols) echo "$FAKE_COLS";; lines) echo 24;; esac; }
+    tput() { case "$1" in cols) echo "$FAKE_COLS" ;; lines) echo 24 ;; esac; }
 
-    FAKE_COLS=80  ; [ "$(deploy_progress_columns)" = "79" ]
-    FAKE_COLS=120 ; [ "$(deploy_progress_columns)" = "119" ]
+    FAKE_COLS=80
+    [ "$(deploy_progress_columns)" = "79" ]
+    FAKE_COLS=120
+    [ "$(deploy_progress_columns)" = "119" ]
     # Clamped at the top so an absurd width cannot produce an absurd line...
-    FAKE_COLS=500 ; [ "$(deploy_progress_columns)" = "199" ]
+    FAKE_COLS=500
+    [ "$(deploy_progress_columns)" = "199" ]
     # ...and at the bottom, where a 10-column bar would be useless.
-    FAKE_COLS=30  ; [ "$(deploy_progress_columns)" = "39" ]
+    FAKE_COLS=30
+    [ "$(deploy_progress_columns)" = "39" ]
     # No terminal, or a nonsense answer, falls back the way the menu does.
-    FAKE_COLS=""    ; [ "$(deploy_progress_columns)" = "79" ]
-    FAKE_COLS="abc" ; [ "$(deploy_progress_columns)" = "79" ]
+    FAKE_COLS=""
+    [ "$(deploy_progress_columns)" = "79" ]
+    FAKE_COLS="abc"
+    [ "$(deploy_progress_columns)" = "79" ]
 }
 
 @test "the width reported to curl is always less than the real terminal width" {
     # The -1 is the entire fix, so a refactor that clamps or defaults without
     # subtracting would silently restore the bug. Checked as a property across
     # the range rather than at the handful of points above.
-    tput() { case "$1" in cols) echo "$FAKE_COLS";; lines) echo 24;; esac; }
+    tput() { case "$1" in cols) echo "$FAKE_COLS" ;; lines) echo 24 ;; esac; }
 
     local w got
     for w in 40 55 80 100 120 160 200; do
@@ -2598,7 +2620,7 @@ print("ok")
     # style on screen and would not inherit the cursor and width handling.
     local fn body
     for fn in deploy_curl_with_progress deploy_curl_upload_with_progress \
-              deploy_dom0_curl_with_progress deploy_curl_stream_with_progress; do
+        deploy_dom0_curl_with_progress deploy_curl_stream_with_progress; do
         body=$(declare -f "$fn")
         [[ "$body" == *"deploy_draw_progress"* ]]
         # No helper prints its own bar: the escapes belong to the renderer.
@@ -2644,14 +2666,17 @@ print("ok")
     # Rendered for a range of widths: the bar plus its percentage must never
     # reach the last column, because a line that exactly fills the row leaves
     # the cursor where terminals disagree about wrapping.
-    tput() { case "$1" in cols) echo "$FAKE_COLS";; lines) echo 24;; esac; }
+    tput() { case "$1" in cols) echo "$FAKE_COLS" ;; lines) echo 24 ;; esac; }
 
     local w tmp out visible
-    tmp=$(mktemp); printf '%*s' 500 "" > "$tmp"
+    tmp=$(mktemp)
+    printf '%*s' 500 "" >"$tmp"
 
     for w in 60 80 120; do
         FAKE_COLS=$w
-        DEPLOY_PROGRESS_FILLED=0; DEPLOY_PROGRESS_PCT=-1; DEPLOY_PROGRESS_BYTES=-1
+        DEPLOY_PROGRESS_FILLED=0
+        DEPLOY_PROGRESS_PCT=-1
+        DEPLOY_PROGRESS_BYTES=-1
         out=$(deploy_draw_progress "$tmp" 500 2>&1)
         # Strip the escape sequences to count what actually lands on screen.
         visible=$(printf '%s' "$out" | sed -e 's/\x1b7//g' -e 's/\x1b8//g' \
@@ -2759,8 +2784,8 @@ print("ok")
     # the slowest step of the build.
     local body chk dl
     body=$(declare -f tpl_api_import_image)
-    chk=$(grep -n 'command -v qemu-img' <<< "$body" | head -1 | cut -d: -f1)
-    dl=$(grep -n 'downloading the image' <<< "$body" | head -1 | cut -d: -f1)
+    chk=$(grep -n 'command -v qemu-img' <<<"$body" | head -1 | cut -d: -f1)
+    dl=$(grep -n 'downloading the image' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$chk" ]
     [ -n "$dl" ]
     [ "$chk" -lt "$dl" ]
@@ -2777,8 +2802,8 @@ print("ok")
     # And the VDI cleanup must not sit behind the VM guard, or it never runs
     # in exactly the case it exists for.
     local vdi_line guard_line
-    vdi_line=$(grep -n 'vdi.delete' <<< "$body" | head -1 | cut -d: -f1)
-    guard_line=$(grep -n 'TPL_BUILD_STARTED.*|| return 0' <<< "$body" | head -1 | cut -d: -f1)
+    vdi_line=$(grep -n 'vdi.delete' <<<"$body" | head -1 | cut -d: -f1)
+    guard_line=$(grep -n 'TPL_BUILD_STARTED.*|| return 0' <<<"$body" | head -1 | cut -d: -f1)
     [ -n "$vdi_line" ]
     [ -n "$guard_line" ]
     [ "$vdi_line" -lt "$guard_line" ]
@@ -2824,7 +2849,7 @@ print("ok")
     command -v node >/dev/null || skip "node not installed"
     local bin="${TMPDIR_TEST}/bin"
     mkdir -p "$bin"
-    cat > "${bin}/xo-cli" <<'STUB'
+    cat >"${bin}/xo-cli" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$@" > "$STUB_DIR/argv"
 cp "$XDG_CONFIG_HOME/xo-cli/config.json" "$STUB_DIR/config.json"

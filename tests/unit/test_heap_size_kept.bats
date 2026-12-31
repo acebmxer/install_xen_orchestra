@@ -17,14 +17,14 @@ setup() {
     # instead of touching /etc; everything else sudo runs is a no-op.
     # shellcheck disable=SC2317
     sudo() {
-        if [[ "$1" == tee ]]; then cat > "$UNIT_OUT"; fi
+        if [[ "$1" == tee ]]; then cat >"$UNIT_OUT"; fi
         return 0
     }
 }
 
 @test "xo_service_heap_limit reads the value from ExecStart" {
     local f="$BATS_TEST_TMPDIR/unit"
-    printf '[Service]\nExecStart=/usr/local/bin/node --max-old-space-size=6000 /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' > "$f"
+    printf '[Service]\nExecStart=/usr/local/bin/node --max-old-space-size=6000 /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' >"$f"
     run xo_service_heap_limit "$f"
     [ "$status" -eq 0 ]
     [ "$output" = "6000" ]
@@ -32,7 +32,7 @@ setup() {
 
 @test "xo_service_heap_limit prints nothing without the flag or the file" {
     local f="$BATS_TEST_TMPDIR/unit"
-    printf '[Service]\nExecStart=/usr/local/bin/node /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' > "$f"
+    printf '[Service]\nExecStart=/usr/local/bin/node /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' >"$f"
     run xo_service_heap_limit "$f"
     [ "$status" -eq 0 ]
     [ -z "$output" ]
@@ -54,7 +54,7 @@ setup() {
 # function against a temporary unit file and check what it prints.
 @test "adjust_xo_memory prints no crash message and still points at the log" {
     local f="$BATS_TEST_TMPDIR/xo-server.service"
-    printf '[Service]\nExecStart=/usr/local/bin/node /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' > "$f"
+    printf '[Service]\nExecStart=/usr/local/bin/node /opt/xen-orchestra/packages/xo-server/dist/cli.mjs\n' >"$f"
     eval "$(declare -f adjust_xo_memory | sed "s|/etc/systemd/system/xo-server.service|$f|")"
     # shellcheck disable=SC2317
     prompt_yes_no() { return 0; }

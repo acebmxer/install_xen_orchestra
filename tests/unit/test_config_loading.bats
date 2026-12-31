@@ -23,7 +23,7 @@ teardown() {
 
 @test "config already at the latest version passes migrate_config unchanged" {
     # Write a minimal valid config already stamped at the latest version
-    cat > "$CONFIG_FILE" <<EOF
+    cat >"$CONFIG_FILE" <<EOF
 CONFIG_VERSION=${LATEST_CONFIG_VERSION}
 HTTP_PORT=80
 HTTPS_PORT=443
@@ -41,7 +41,7 @@ EOF
 }
 
 @test "a v2 config gains SSL_CERT_DAYS on migration" {
-    cat > "$CONFIG_FILE" <<'EOF'
+    cat >"$CONFIG_FILE" <<'EOF'
 CONFIG_VERSION=2
 HTTP_PORT=80
 HTTPS_PORT=443
@@ -60,7 +60,7 @@ EOF
 }
 
 @test "migration does not overwrite an SSL_CERT_DAYS the user already set" {
-    cat > "$CONFIG_FILE" <<'EOF'
+    cat >"$CONFIG_FILE" <<'EOF'
 CONFIG_VERSION=2
 HTTP_PORT=80
 HTTPS_PORT=443
@@ -80,7 +80,7 @@ EOF
 
 @test "legacy config without CONFIG_VERSION is migrated to the latest schema version" {
     # Write a config with no CONFIG_VERSION (legacy)
-    cat > "$CONFIG_FILE" <<'EOF'
+    cat >"$CONFIG_FILE" <<'EOF'
 HTTP_PORT=80
 HTTPS_PORT=443
 INSTALL_DIR=/opt/xen-orchestra
@@ -105,7 +105,7 @@ EOF
 # authenticates, and nothing about it needs editing.
 
 @test "an existing XO_TASK_CHECK_TOKEN is used when XO_API_TOKEN is unset" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 XO_TASK_CHECK_TOKEN=old-token-value
 CONFIG_VERSION=4
@@ -118,7 +118,7 @@ CFG
 }
 
 @test "XO_API_TOKEN wins when both token keys are set" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 XO_TASK_CHECK_TOKEN=old-token-value
 XO_API_TOKEN=new-token-value
@@ -129,7 +129,7 @@ CFG
 }
 
 @test "no token in the config leaves XO_API_TOKEN empty rather than unset" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 CONFIG_VERSION=4
 CFG
@@ -139,7 +139,7 @@ CFG
 }
 
 @test "TEMPLATE_BUILD_METHOD defaults to auto" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 CONFIG_VERSION=4
 CFG
@@ -148,7 +148,7 @@ CFG
 }
 
 @test "an invalid TEMPLATE_BUILD_METHOD is rejected" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 TEMPLATE_BUILD_METHOD=sideways
 CONFIG_VERSION=4
@@ -161,7 +161,7 @@ CFG
 @test "each valid TEMPLATE_BUILD_METHOD is accepted" {
     local method
     for method in auto api ssh; do
-        cat > "$CONFIG_FILE" << CFG
+        cat >"$CONFIG_FILE" <<CFG
 INSTALL_DIR=/opt/xen-orchestra
 TEMPLATE_BUILD_METHOD=${method}
 CONFIG_VERSION=4
@@ -172,7 +172,7 @@ CFG
 }
 
 @test "an XO_URL without a scheme is rejected" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 XO_URL=xo.example.com
 CONFIG_VERSION=4
@@ -183,7 +183,7 @@ CFG
 }
 
 @test "the v4 migration adds the template keys without touching an existing token" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 XO_TASK_CHECK_TOKEN=keep-me
 CONFIG_VERSION=3
@@ -202,7 +202,7 @@ CFG
 }
 
 @test "the v4 migration does not duplicate keys that are already present" {
-    cat > "$CONFIG_FILE" << 'CFG'
+    cat >"$CONFIG_FILE" <<'CFG'
 INSTALL_DIR=/opt/xen-orchestra
 TEMPLATE_BUILD_METHOD=ssh
 XO_URL=https://xo.example.com
@@ -237,7 +237,9 @@ CFG
 @test "TEMPLATE_BUILD_METHOD=ssh never contacts the API" {
     TEMPLATE_BUILD_METHOD=ssh
     # Any API call would go through curl; make it fail loudly if reached.
-    curl() { echo "API CONTACTED" >&2; return 1; }
+    curl() {
+        echo "API CONTACTED" >&2; return 1
+    }
     export -f curl 2>/dev/null || true
 
     run tpl_select_build_method
